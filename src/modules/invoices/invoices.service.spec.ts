@@ -68,6 +68,47 @@ describe('InvoicesService', () => {
     service = module.get<InvoicesService>(InvoicesService);
   });
 
+  describe('derived discount (display only)', () => {
+    const invoiceWith = (over: any) => ({
+      id: 50,
+      invoice_number: 'GSI/2026-27/050',
+      client_id: 1,
+      advance: 0,
+      due_date: futureDueDate,
+      payments: [],
+      items: [],
+      ...over,
+    });
+
+    it.each([
+      // [case, subtotal, tax, total, payments, discount, total_paid, balance, status]
+      ['zero discount, unpaid', 10000, 1800, 11800, [], 0, 0, 11800, 'unpaid'],
+      ['fixed discount, unpaid', 10000, 1800, 11300, [], 500, 0, 11300, 'unpaid'],
+      ['fixed discount, partially paid', 10000, 1800, 11300, [{ amount: 5000 }], 500, 5000, 6300, 'partial'],
+      ['fixed discount, fully paid', 10000, 1800, 11300, [{ amount: 11300 }], 500, 11300, 0, 'paid'],
+      ['paise precision (no float drift)', 1000.1, 180.02, 1100.01, [], 80.11, 0, 1100.01, 'unpaid'],
+      ['total above subtotal + tax never yields a negative discount', 1000, 0, 1200, [], 0, 0, 1200, 'unpaid'],
+    ])('%s', async (_name, subtotal, tax, total, payments: any[], discount, totalPaid, balance, status) => {
+      mockPrismaService.invoice.findUnique.mockResolvedValue(
+        invoiceWith({
+          subtotal,
+          tax,
+          total,
+          payments: payments.map((p, i) => ({ id: i + 1, invoice_id: 50, payment_date: new Date('2026-11-01'), ...p })),
+        }),
+      );
+
+      const result: any = await service.findOne(50, adminUser);
+
+      expect(result.discount).toBe(discount);
+      // Total, Paid and Balance are unaffected by the derived discount
+      expect(result.total).toBe(total);
+      expect(result.total_paid).toBe(totalPaid);
+      expect(result.balance).toBe(balance);
+      expect(result.status).toBe(status);
+    });
+  });
+
   describe('advance and balance calculations', () => {
     it('1. No advance + no payments: total_paid = 0, balance = total, status = unpaid', async () => {
       mockPrismaService.invoice.findUnique.mockResolvedValue({

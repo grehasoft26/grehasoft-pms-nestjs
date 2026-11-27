@@ -179,6 +179,10 @@ export class InvoicesService {
 
     const tax_rate = subtotal > 0 ? Number(((tax / subtotal) * 100).toFixed(2)) : 0;
 
+    // Display only: invoices store no discount column; the form saves total = subtotal + tax − discount, so the
+    // discount is recovered from the stored figures (as the edit form and PDF do). Never feeds Total, Paid or Balance.
+    const discount = fromPaise(Math.max(toPaise(subtotal) + toPaise(tax) - toPaise(total), 0));
+
     return {
       id: i.id,
       invoice_number: i.invoice_number,
@@ -204,6 +208,7 @@ export class InvoicesService {
       subtotal,
       tax,
       tax_rate,
+      discount,
       total: financials.total,
       total_paid: financials.total_paid,
       balance: financials.balance,
