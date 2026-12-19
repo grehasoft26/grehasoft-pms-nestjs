@@ -138,7 +138,12 @@ export function getAssignedRoles(user: UserLike & { user_roles?: { role?: RoleLi
  * failing closed is right; load the user with USER_ROLES_INCLUDE so secondary rows are seen.
  */
 export function holdsClientRole(user: Parameters<typeof getAssignedRoles>[0]): boolean {
-  return getAssignedRoles(user).some((role) => roleName(role) === CLIENT_ROLE_NAME);
+  return getAssignedRoles(user).some(isClientRole);
+}
+
+/** True when the role is named CLIENT (deleted or not). For validating role assignments. */
+export function isClientRole(role: RoleLike): boolean {
+  return roleName(role) === CLIENT_ROLE_NAME;
 }
 
 /**

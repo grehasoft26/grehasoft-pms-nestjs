@@ -271,14 +271,17 @@ describe('GET /users/me effective access (multi-role)', () => {
     return { body, include: (findFirst.mock.calls[0] as any[])[0].include };
   };
 
-  it('effective_permissions is the union; role / role_name / role_permissions stay the primary role', async () => {
+  // Phase 4: role_permissions became the union of the active roles (it was the primary role's in Phase 2)
+  it('effective_permissions and role_permissions are the union; role / role_name stay the primary role', async () => {
     const { body, include } = await me(dbUser(SALES, SEO, deleted(ADMIN)));
     expect(include).toMatchObject(USER_ROLES_INCLUDE);
     expect(body.is_super_admin).toBe(false);
     expect(body.effective_permissions).toEqual(['MANAGE_LEADS', 'VIEW_LEADS', 'MANAGE_SEO', 'VIEW_SEO_DASHBOARD']);
     expect(body.role).toBe(SALES.id);
     expect(body.role_name).toBe('SALES_MANAGER');
-    expect(body.role_permissions).toEqual(SALES.permissions);
+    expect(body.roles).toEqual([SALES.id, SEO.id]);
+    expect(body.role_names).toEqual(['SALES_MANAGER', 'SEO_MANAGER']);
+    expect(body.role_permissions).toEqual(['MANAGE_LEADS', 'VIEW_LEADS', 'MANAGE_SEO', 'VIEW_SEO_DASHBOARD']);
   });
 
   it('a secondary SUPER_ADMIN role is reported as super admin with every catalog permission', async () => {

@@ -2,11 +2,12 @@
  * Multi-role storage (user_roles): written alongside users.role_id. Authorization reads it through
  * role-access.util (the authenticated user's roles) and the role filters below.
  *
- * users.role_id stays the primary role and the source of truth. Every write that sets role_id
- * also replaces the user's user_roles rows inside the SAME Prisma call (a nested write, which
- * Prisma runs atomically), so the two can never disagree:
- *   role_id = X    → user_roles = [X]
- *   role_id = null → user_roles = []
+ * users.role_id is the primary role. Every write that sets role_id also replaces the user's
+ * user_roles rows inside the SAME Prisma call (a nested write, which Prisma runs in one
+ * transaction), so the primary role is always one of the user's rows:
+ *   role X (single-role `role` field)             → role_id = X, user_roles = [X]
+ *   roles [X, Y], primary_role X (multi-role API) → role_id = X, user_roles = [X, Y]
+ *   role cleared                                   → role_id = null, user_roles = []
  */
 
 /**
@@ -38,14 +39,25 @@ export function usersWithRoleIdWhere(roleId: number) {
   };
 }
 
-/** Nested `user_roles` write for prisma.user.create: one row for the primary role, none without a role. */
-export function userRolesCreateInput(primaryRoleId: number | null | undefined) {
-  return primaryRoleId ? { create: [{ role_id: primaryRoleId }] } : undefined;
+/** user_roles rows for a primary role plus other roles: the primary first, always present, no duplicates. */
+function userRolesRows(primaryRoleId: number, roleIds: readonly number[] = []) {
+  return [...new Set([primaryRoleId, ...roleIds])].map((role_id) => ({ role_id }));
 }
 
-/** Nested `user_roles` write for prisma.user.update when role_id changes: replace every row with the new primary role. */
-export function userRolesReplaceInput(primaryRoleId: number | null) {
+/**
+ * Nested `user_roles` write for prisma.user.create: one row per assigned role (the primary role
+ * always included), none without a role.
+ */
+export function userRolesCreateInput(primaryRoleId: number | null | undefined, roleIds?: readonly number[]) {
+  return primaryRoleId ? { create: userRolesRows(primaryRoleId, roleIds) } : undefined;
+}
+
+/**
+ * Nested `user_roles` write for prisma.user.update when the roles change: every row is replaced
+ * by the new assignment (the primary role always included); clearing the role removes them all.
+ */
+export function userRolesReplaceInput(primaryRoleId: number | null, roleIds?: readonly number[]) {
   return primaryRoleId
-    ? { deleteMany: {}, create: [{ role_id: primaryRoleId }] }
+    ? { deleteMany: {}, create: userRolesRows(primaryRoleId, roleIds) }
     : { deleteMany: {} };
 }

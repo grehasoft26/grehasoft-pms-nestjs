@@ -8,6 +8,7 @@ import {
   getActiveRolePermissions,
   getAssignedRoles,
   getEffectiveAccess,
+  isClientRole,
   isClientUser,
   isSuperAdmin,
 } from '../../core/utils/role-access.util';
@@ -19,6 +20,27 @@ import {
   usersWithRoleNamesWhere,
 } from '../../core/utils/user-roles.util';
 
+type RoleRecord = { id: number; name: string; permissions?: unknown; deleted_at?: Date | null };
+
+/**
+ * A role assignment in a create/update request. Two formats, never both in one request:
+ *   - single-role (existing clients): `role` (an id; on create also a role name), replaces every role;
+ *   - multi-role: `roles` (role ids) with `primary_role` (one of them; optional for a single role).
+ */
+type RoleRequest =
+  | { kind: 'none' }
+  | { kind: 'single'; value: any }
+  | { kind: 'multi'; roleIds: number[] };
+
+/** A positive integer role id from a number or a digits-only string; null otherwise. */
+const toRoleId = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/** True when a `client` request value links the user to a client (not empty/cleared). */
+const linksClient = (value: unknown): boolean => !!value && Number(value) !== 0;
+
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
@@ -29,8 +51,8 @@ export class UsersService {
       include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
     });
     if (!freshUser) throw new NotFoundException('User not found');
-    // role_permissions stays as stored (primary role); effective access is what the backend guards
-    // actually allow: the union over every active assigned role
+    // roles / role_names / role_permissions list every active assigned role (see user.serializer);
+    // effective access is what the backend guards actually allow (catalog permissions only)
     const withRoles = attachActiveRoles(freshUser);
     return { ...formatUserResponse(withRoles), ...getEffectiveAccess(withRoles) };
   }
@@ -59,7 +81,7 @@ export class UsersService {
     const updated = await this.prisma.user.update({
       where: { id: user.id },
       data,
-      include: { role: true, department: true, client: true },
+      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
     });
 
     return formatUserResponse(updated);
@@ -156,7 +178,7 @@ export class UsersService {
     if (query.all === 'true') {
       const users = await this.prisma.user.findMany({
         where,
-        include: { role: true, department: true, client: true },
+        include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
         orderBy: { name: 'asc' },
       });
 
@@ -178,7 +200,7 @@ export class UsersService {
 
     const users = await this.prisma.user.findMany({
       where,
-      include: { role: true, department: true, client: true },
+      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
       orderBy: { id: 'desc' },
       skip,
       take: limitNum,
@@ -203,7 +225,7 @@ export class UsersService {
   async findOne(id: number) {
     const user = await this.prisma.user.findFirst({
       where: { id, deleted_at: null },
-      include: { role: true, department: true, client: true },
+      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
     });
     if (!user) throw new NotFoundException('User not found');
     const emp = await this.prisma.employee.findUnique({ where: { user_id: id } });
@@ -212,22 +234,30 @@ export class UsersService {
 
   async create(reqUser: any, body: any) {
     const reqIsSuper = isSuperAdmin(reqUser);
+    const request = this.parseRoleRequest(body);
 
-    let roleObj = null;
-    if (body.role) {
-      roleObj = await this.prisma.role.findFirst({
+    // The roles to assign, primary first (empty: a user without a role, single-role format only)
+    let assigned: RoleRecord[] = [];
+    if (request.kind === 'single' && request.value) {
+      const roleObj = await this.prisma.role.findFirst({
         where: {
           deleted_at: null,
-          OR: [{ id: Number(body.role) || -1 }, { name: String(body.role) }],
+          OR: [{ id: Number(request.value) || -1 }, { name: String(request.value) }],
         },
       });
       if (!roleObj) {
         throw new BadRequestException({ role: 'Role not found or has been deleted.' });
       }
+      this.assertCanAssignRole(reqUser, reqIsSuper, roleObj);
+      assigned = [roleObj];
+    } else if (request.kind === 'multi') {
+      assigned = await this.loadRolesForAssignment(request.roleIds);
+      this.assertCanAssignRoles(reqUser, reqIsSuper, assigned);
     }
 
-    this.assertCanAssignRole(reqUser, reqIsSuper, roleObj);
+    if (linksClient(body.client)) this.assertClientOnly(assigned);
 
+    const primaryRoleId = assigned.length > 0 ? assigned[0].id : null;
     const hashedPassword = await PasswordUtil.hashPassword(body.password || 'password123');
 
     const created = await this.prisma.user.create({
@@ -237,9 +267,9 @@ export class UsersService {
         password: hashedPassword,
         name: body.name || body.username,
         address: body.address || null,
-        role_id: roleObj ? roleObj.id : null,
-        // Same call as role_id, so both are written atomically
-        user_roles: userRolesCreateInput(roleObj ? roleObj.id : null),
+        role_id: primaryRoleId,
+        // Same call as role_id, so both are written in one transaction
+        user_roles: userRolesCreateInput(primaryRoleId, assigned.map((role) => role.id)),
         department_id: body.department ? Number(body.department) : null,
         position: body.position || null,
         joining_date: body.joining_date ? new Date(body.joining_date) : null,
@@ -248,7 +278,7 @@ export class UsersService {
         client_id: body.client ? Number(body.client) : null,
         profile_photo: body.profile_photo || null,
       },
-      include: { role: true, department: true, client: true },
+      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
     });
 
     const phoneVal = body.phone !== undefined ? body.phone : body.mobile;
@@ -281,6 +311,8 @@ export class UsersService {
   }
 
   async update(reqUser: any, id: number, body: any) {
+    const request = this.parseRoleRequest(body);
+
     // Every role the target holds (primary and secondary) decides how it is protected
     const existing = await this.prisma.user.findFirst({
       where: { id, deleted_at: null },
@@ -326,13 +358,26 @@ export class UsersService {
     if (body.salary_monthly !== undefined) data.salary_monthly = body.salary_monthly !== null && body.salary_monthly !== '' ? Number(body.salary_monthly) : null;
     if (body.status !== undefined) data.status = body.status;
     if (body.is_active !== undefined) data.is_active = body.is_active;
-    if (body.role !== undefined) {
-      const roleId = await this.resolveRoleChange(reqUser, reqIsSuper, existing, body.role);
-      if (roleId !== undefined) {
-        data.role_id = roleId;
-        // Same update call as role_id: user_roles is replaced atomically with the new primary role
-        data.user_roles = userRolesReplaceInput(roleId);
-      }
+    // The new roles, primary first ([] clears the role); undefined when the roles do not change
+    let newRoles: RoleRecord[] | undefined;
+    if (request.kind === 'single') {
+      const role = await this.resolveRoleChange(reqUser, reqIsSuper, existing, request.value);
+      if (role !== undefined) newRoles = role ? [role] : [];
+    } else if (request.kind === 'multi') {
+      newRoles = await this.resolveRolesChange(reqUser, reqIsSuper, existing, request.roleIds);
+    }
+    if (newRoles !== undefined) {
+      const primaryRoleId = newRoles.length > 0 ? newRoles[0].id : null;
+      data.role_id = primaryRoleId;
+      // Same update call as role_id: user_roles is replaced in the same transaction
+      data.user_roles = userRolesReplaceInput(primaryRoleId, newRoles.map((role) => role.id));
+    }
+
+    // A client link is only valid for a CLIENT-only user: checked when the request sets a link or
+    // changes the roles of a user who stays linked
+    const linkedAfter = body.client !== undefined ? linksClient(body.client) : !!existing.client_id;
+    if (linkedAfter && (linksClient(body.client) || newRoles !== undefined)) {
+      this.assertClientOnly(newRoles ?? getAssignedRoles(existing));
     }
     if (body.department !== undefined) data.department_id = body.department ? Number(body.department) : null;
     if (body.client !== undefined) data.client_id = body.client ? Number(body.client) : null;
@@ -345,7 +390,7 @@ export class UsersService {
     const updated = await this.prisma.user.update({
       where: { id },
       data,
-      include: { role: true, department: true, client: true },
+      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
     });
 
     const phoneVal = body.phone !== undefined ? body.phone : body.mobile;
@@ -383,13 +428,140 @@ export class UsersService {
   }
 
   /**
-   * Validates a requested role change (PATCH /users/:id).
-   * Returns the new role id (or null to clear it), or undefined when the role is unchanged.
+   * Reads which role format a create/update request uses (see RoleRequest) and validates the
+   * multi-role format's shape: a non-empty list of distinct role ids and a primary role from that
+   * list, returned primary first. Whether the roles exist and may be assigned is checked later.
+   */
+  private parseRoleRequest(body: any): RoleRequest {
+    const single = body.role !== undefined;
+    const multi = body.roles !== undefined || body.primary_role !== undefined;
+    if (single && multi) {
+      throw new BadRequestException({ roles: 'Send either role, or roles with primary_role, not both.' });
+    }
+    if (single) return { kind: 'single', value: body.role };
+    if (!multi) return { kind: 'none' };
+
+    if (!Array.isArray(body.roles)) {
+      throw new BadRequestException({ roles: 'roles must be a list of role IDs.' });
+    }
+    if (body.roles.length === 0) {
+      throw new BadRequestException({ roles: 'Assign at least one role.' });
+    }
+    const ids = body.roles.map(toRoleId);
+    if (ids.some((id: number | null) => id === null)) {
+      throw new BadRequestException({ roles: 'Every role must be a valid role ID.' });
+    }
+    const duplicates = [...new Set(ids.filter((id: number, i: number) => ids.indexOf(id) !== i))];
+    if (duplicates.length > 0) {
+      throw new BadRequestException({ roles: `Each role can be assigned only once (repeated: ${duplicates.join(', ')}).` });
+    }
+
+    let primaryId: number | null;
+    if (body.primary_role === undefined || body.primary_role === null || body.primary_role === '') {
+      if (ids.length > 1) {
+        throw new BadRequestException({ primary_role: 'Choose the primary role when assigning more than one role.' });
+      }
+      primaryId = ids[0];
+    } else {
+      primaryId = toRoleId(body.primary_role);
+      if (primaryId === null) {
+        throw new BadRequestException({ primary_role: 'Invalid primary role.' });
+      }
+    }
+    if (!ids.includes(primaryId)) {
+      throw new BadRequestException({ primary_role: 'The primary role must be one of the assigned roles.' });
+    }
+    return { kind: 'multi', roleIds: [primaryId!, ...ids.filter((id: number) => id !== primaryId)] };
+  }
+
+  /**
+   * The role records for a multi-role assignment, in the given order (primary first). Every role
+   * must exist and not be soft-deleted, and CLIENT cannot be combined with any other role.
+   */
+  private async loadRolesForAssignment(roleIds: number[]): Promise<RoleRecord[]> {
+    const found: RoleRecord[] = await this.prisma.role.findMany({ where: { id: { in: roleIds } } });
+    const byId = new Map(found.map((role) => [role.id, role]));
+    const unavailable = roleIds.filter((id) => !byId.get(id) || byId.get(id)!.deleted_at);
+    if (unavailable.length > 0) {
+      throw new BadRequestException({ roles: `Role not found or has been deleted: ${unavailable.join(', ')}.` });
+    }
+    const roles = roleIds.map((id) => byId.get(id)!);
+    if (roles.length > 1 && roles.some(isClientRole)) {
+      throw new BadRequestException({ roles: 'The CLIENT role cannot be combined with other roles.' });
+    }
+    return roles;
+  }
+
+  /** A client link (client portal) is only valid for a user whose only role is CLIENT. */
+  private assertClientOnly(roles: { name?: string | null }[]) {
+    if (!(roles.length === 1 && isClientRole(roles[0]))) {
+      throw new BadRequestException({ client: 'Only a user whose only role is CLIENT can be linked to a client.' });
+    }
+  }
+
+  /**
+   * Validates a requested multi-role change (PATCH /users/:id with roles / primary_role).
+   * Returns the new roles (primary first), or undefined when the assignment is unchanged.
+   * Same rules as resolveRoleChange: not your own roles; every role, and their combination,
+   * assignable by the requester; a protected target only by a super admin.
+   */
+  private async resolveRolesChange(reqUser: any, reqIsSuper: boolean, target: any, roleIds: number[]): Promise<RoleRecord[] | undefined> {
+    // Unchanged (same primary role and the same set of assigned rows) is not a role change
+    const current = getAssignedRoles(target).map((role) => role.id);
+    const unchanged =
+      roleIds[0] === (target.role_id ?? null) &&
+      current.length === roleIds.length &&
+      roleIds.every((id) => current.includes(id));
+    if (unchanged) return undefined;
+
+    if (target.id === reqUser.id) {
+      throw new ForbiddenException({ roles: 'You cannot change your own roles.' });
+    }
+
+    const roles = await this.loadRolesForAssignment(roleIds);
+    this.assertCanAssignRoles(reqUser, reqIsSuper, roles);
+
+    const protection = this.accountProtection(reqUser, reqIsSuper, target);
+    if (protection) {
+      throw new ForbiddenException({ roles: `Only Super Admins can change the roles of ${protection}.` });
+    }
+    return roles;
+  }
+
+  /**
+   * Multi-role assignment policy: every role must pass assertCanAssignRole on its own, and their
+   * combined permissions must too (no credential permissions, nothing the requester lacks), so a
+   * combination can never grant more than the requester could assign role by role.
+   */
+  private assertCanAssignRoles(reqUser: any, reqIsSuper: boolean, roles: RoleRecord[]) {
+    for (const role of roles) this.assertCanAssignRole(reqUser, reqIsSuper, role, 'roles');
+    if (reqIsSuper) return;
+
+    const permissions = roles.flatMap((role) => (Array.isArray(role.permissions) ? (role.permissions as unknown[]) : []));
+    const credential = credentialPermissionsIn(permissions);
+    if (credential.length > 0) {
+      throw new ForbiddenException({
+        roles: `Only Super Admins can assign these roles together because they grant credential permissions: ${credential.join(', ')}.`,
+      });
+    }
+    const notHeld = this.permissionsNotHeld(reqUser, { permissions });
+    if (notHeld.length > 0) {
+      throw new ForbiddenException({
+        roles: `You cannot assign these roles together because they grant permissions you do not have: ${notHeld.join(', ')}.`,
+      });
+    }
+  }
+
+  /**
+   * Validates a requested single-role change (PATCH /users/:id with `role`).
+   * Returns the new role (or null to clear it), or undefined when the role is unchanged.
    * - The role must exist and not be soft-deleted.
    * - Only super admins can assign the SUPER_ADMIN role.
    * - Nobody can change their own role through this endpoint.
+   * - A user with more than one role must be changed through roles / primary_role (the single
+   *   `role` field would silently drop the other roles).
    */
-  private async resolveRoleChange(reqUser: any, reqIsSuper: boolean, target: any, rawRole: any): Promise<number | null | undefined> {
+  private async resolveRoleChange(reqUser: any, reqIsSuper: boolean, target: any, rawRole: any): Promise<RoleRecord | null | undefined> {
     const clearing = rawRole === null || rawRole === '' || rawRole === 0 || rawRole === '0';
     const requestedId = clearing ? null : Number(rawRole);
 
@@ -398,6 +570,12 @@ export class UsersService {
 
     if (target.id === reqUser.id) {
       throw new ForbiddenException({ role: 'You cannot change your own role.' });
+    }
+
+    if (getAssignedRoles(target).length > 1) {
+      throw new BadRequestException({
+        role: 'This user has more than one role. Send roles and primary_role to change its roles.',
+      });
     }
 
     // Only super admins may change (or clear) the role of a privileged account
@@ -427,7 +605,7 @@ export class UsersService {
     this.assertCanAssignRole(reqUser, reqIsSuper, role);
     assertTargetNotProtected();
 
-    return role.id;
+    return role;
   }
 
   /**
@@ -438,24 +616,29 @@ export class UsersService {
    *   (prevents escalation via roles a super admin granted extra permissions).
    * - Others may not assign a role that grants credential permissions.
    */
-  private assertCanAssignRole(reqUser: any, reqIsSuper: boolean, role: { name: string; permissions?: unknown } | null) {
+  private assertCanAssignRole(
+    reqUser: any,
+    reqIsSuper: boolean,
+    role: { name: string; permissions?: unknown } | null,
+    field: 'role' | 'roles' = 'role',
+  ) {
     if (!role || reqIsSuper) return;
 
     if (isPrivilegedRoleName(role.name)) {
-      throw new ForbiddenException({ role: `Only Super Admins can assign the ${role.name} role.` });
+      throw new ForbiddenException({ [field]: `Only Super Admins can assign the ${role.name} role.` });
     }
 
     const credential = credentialPermissionsIn(role.permissions);
     if (credential.length > 0) {
       throw new ForbiddenException({
-        role: `Only Super Admins can assign the ${role.name} role because it grants credential permissions: ${credential.join(', ')}.`,
+        [field]: `Only Super Admins can assign the ${role.name} role because it grants credential permissions: ${credential.join(', ')}.`,
       });
     }
 
     const notHeld = this.permissionsNotHeld(reqUser, role);
     if (notHeld.length > 0) {
       throw new ForbiddenException({
-        role: `You cannot assign the ${role.name} role because it grants permissions you do not have: ${notHeld.join(', ')}.`,
+        [field]: `You cannot assign the ${role.name} role because it grants permissions you do not have: ${notHeld.join(', ')}.`,
       });
     }
   }
