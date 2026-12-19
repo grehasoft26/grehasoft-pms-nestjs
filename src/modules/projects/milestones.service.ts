@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/commo
 import { PrismaService } from '../../core/prisma.service';
 import { ProgressAggregationService } from './services/progress-aggregation.service';
 import { ProjectActivityLogsService } from './services/project-activity-logs.service';
-import { canAccessProject, projectScopeFor } from '../../core/utils/project-scope.util';
+import { canAccessProject, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
 
 @Injectable()
 export class MilestonesService {
@@ -72,8 +72,7 @@ export class MilestonesService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify milestones.');
     }
 
@@ -101,8 +100,7 @@ export class MilestonesService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify milestones.');
     }
 
@@ -133,8 +131,7 @@ export class MilestonesService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify milestones.');
     }
 

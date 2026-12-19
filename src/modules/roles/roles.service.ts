@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
-import { getActiveRolePermissions, isSuperAdmin, isSuperAdminRole } from '../../core/utils/role-access.util';
+import { getActiveRolePermissions, getAssignedRoles, isSuperAdmin, isSuperAdminRole } from '../../core/utils/role-access.util';
 import {
   PERMISSION_CATEGORIES,
   PERMISSION_DEFINITIONS,
@@ -223,11 +223,11 @@ export class RolesService {
     }
   }
 
-  /** Non-super-admins cannot change or delete the role assigned to their own account. */
+  /** Non-super-admins cannot change or delete any role assigned to their own account (primary or secondary). */
   private assertNotOwnRole(reqUser: any, role: { id: number }, action: 'modify' | 'delete') {
     if (isSuperAdmin(reqUser)) return;
-    const ownRoleId = reqUser?.role_id ?? reqUser?.role?.id;
-    if (ownRoleId !== undefined && ownRoleId !== null && ownRoleId === role.id) {
+    const ownRoleIds = [reqUser?.role_id ?? reqUser?.role?.id, ...getAssignedRoles(reqUser).map((own) => own.id)];
+    if (ownRoleIds.some((ownRoleId) => ownRoleId !== undefined && ownRoleId !== null && ownRoleId === role.id)) {
       throw new ForbiddenException(`You cannot ${action} the role assigned to your own account.`);
     }
   }

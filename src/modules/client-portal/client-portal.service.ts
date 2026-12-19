@@ -5,6 +5,7 @@ import { PrismaService } from '../../core/prisma.service';
 import { computeInvoiceFinancials, dateOnlyKey } from '../invoices/invoice-status';
 import { resolveClientForUser } from '../../core/utils/client-scope.util';
 import { parseDateOnly } from '../../core/utils/date-only.util';
+import { isClientUser } from '../../core/utils/role-access.util';
 
 /** Document types the vault page filters by (ClientDocumentsPage). */
 export const CLIENT_DOCUMENT_TYPES = ['proposal', 'invoice', 'taskfile', 'seo_report'] as const;
@@ -22,8 +23,7 @@ export class ClientPortalService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async resolveAssociatedClient(user: any) {
-    const roleName = user.role?.name || user.role_name;
-    if (roleName !== 'CLIENT') {
+    if (!isClientUser(user)) {
       throw new ForbiddenException('Unauthorized: User must have CLIENT role');
     }
 
@@ -51,8 +51,7 @@ export class ClientPortalService {
   // 1. CLIENT NOTIFICATIONS
   // -------------------------------------------------------------
   async getClientNotifications(user: any) {
-    const roleName = user.role?.name || user.role_name;
-    if (roleName !== 'CLIENT') {
+    if (!isClientUser(user)) {
       throw new ForbiddenException('Unauthorized');
     }
 
@@ -72,8 +71,7 @@ export class ClientPortalService {
   }
 
   async markNotificationRead(user: any, id: number) {
-    const roleName = user.role?.name || user.role_name;
-    if (roleName !== 'CLIENT') {
+    if (!isClientUser(user)) {
       throw new ForbiddenException('Unauthorized');
     }
 
@@ -93,8 +91,7 @@ export class ClientPortalService {
   }
 
   async markAllNotificationsRead(user: any) {
-    const roleName = user.role?.name || user.role_name;
-    if (roleName !== 'CLIENT') {
+    if (!isClientUser(user)) {
       throw new ForbiddenException('Unauthorized');
     }
 

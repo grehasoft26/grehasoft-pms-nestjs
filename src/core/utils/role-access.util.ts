@@ -103,9 +103,42 @@ export function hasAnyRole(user: UserLike, names: readonly string[]): boolean {
   return names.some((name) => hasRole(user, name));
 }
 
-/** True for client-portal users (active CLIENT primary role; CLIENT is exclusive). */
+/**
+ * True for client-portal users (active CLIENT primary role; CLIENT is exclusive). Objects without
+ * a `role` (serialized users) are judged by `role_name`, as the checks this replaced did.
+ */
 export function isClientUser(user: UserLike): boolean {
-  return hasRole(user, CLIENT_ROLE_NAME);
+  if (hasRole(user, CLIENT_ROLE_NAME)) return true;
+  const roleName = (user as { role_name?: unknown } | null | undefined)?.role_name;
+  return user?.role == null && typeof roleName === 'string' && roleName.toUpperCase() === CLIENT_ROLE_NAME;
+}
+
+/**
+ * EVERY role assigned to a user, deleted or not, without duplicates: the primary role, attached
+ * `roles` and raw `user_roles` rows (USER_ROLES_INCLUDE). For protecting accounts from other users
+ * (UsersService): a deleted role grants nothing today, but could be restored, so protection reads
+ * it too. Never use this to grant access; use getActiveRoles / the checks above.
+ */
+export function getAssignedRoles(user: UserLike & { user_roles?: { role?: RoleLike }[] | null }): Role[] {
+  const all: RoleLike[] = [
+    user?.role,
+    ...(Array.isArray(user?.roles) ? user!.roles! : []),
+    ...(Array.isArray(user?.user_roles) ? user!.user_roles!.map((row) => row?.role) : []),
+  ];
+  const result: Role[] = [];
+  for (const role of all) {
+    if (role && !result.some((held) => sameRole(held, role))) result.push(role);
+  }
+  return result;
+}
+
+/**
+ * True when ANY role assigned to the user (primary or secondary, deleted or not) is CLIENT. For
+ * excluding client accounts from staff-only choices (project members, project managers), where
+ * failing closed is right; load the user with USER_ROLES_INCLUDE so secondary rows are seen.
+ */
+export function holdsClientRole(user: Parameters<typeof getAssignedRoles>[0]): boolean {
+  return getAssignedRoles(user).some((role) => roleName(role) === CLIENT_ROLE_NAME);
 }
 
 /**

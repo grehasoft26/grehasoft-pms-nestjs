@@ -86,8 +86,7 @@ export class TaskFilesService {
   }
 
   async create(user: any, body: any, file?: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify task files.');
     }
 
@@ -179,8 +178,7 @@ export class TaskFilesService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify task files.');
     }
 

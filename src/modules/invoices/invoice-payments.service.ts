@@ -7,7 +7,7 @@ import { MailerService } from '../../core/mailer.service';
 import { computeInvoiceFinancials, dateOnlyOrToday, roundMoney, toPaise, validatePaymentAmount } from './invoice-status';
 import { EXPENSE_PAYMENT_METHODS, prepareExpenseData } from '../expenses/expense-record';
 import { CreateExpenseDto } from '../expenses/dto/create-expense.dto';
-import { getActiveRolePermissions, isSuperAdmin } from '../../core/utils/role-access.util';
+import { getActiveRolePermissions, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
 
 export class ReceiptSigning {
   static generateToken(paymentId: number, secret: string, expiresInSeconds: number = 172800): string {
@@ -239,7 +239,7 @@ export class InvoicePaymentsService {
   }
 
   async generateReceiptPdfStream(id: number, user: any): Promise<{ buffer: Buffer; filename: string }> {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
 
     const payment = await this.prisma.invoicePayment.findUnique({
       where: { id },
@@ -256,7 +256,7 @@ export class InvoicePaymentsService {
 
     if (!payment) throw new NotFoundException('Invoice payment not found');
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -354,7 +354,7 @@ export class InvoicePaymentsService {
   }
 
   async findAll(user: any, query: { invoice?: string; invoice_id?: string }) {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
     const where: any = {};
 
     const invoiceId = Number(query.invoice || query.invoice_id);
@@ -362,7 +362,7 @@ export class InvoicePaymentsService {
       where.invoice_id = invoiceId;
     }
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -382,7 +382,7 @@ export class InvoicePaymentsService {
   }
 
   async findOne(id: number, user: any) {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
     const payment = await this.prisma.invoicePayment.findUnique({
       where: { id },
       include: { invoice: true },
@@ -390,7 +390,7 @@ export class InvoicePaymentsService {
 
     if (!payment) throw new NotFoundException('Invoice payment not found');
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -403,8 +403,7 @@ export class InvoicePaymentsService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify invoice payments.');
     }
 
@@ -539,8 +538,7 @@ export class InvoicePaymentsService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify invoice payments.');
     }
 
@@ -610,8 +608,7 @@ export class InvoicePaymentsService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify invoice payments.');
     }
 
@@ -636,8 +633,7 @@ export class InvoicePaymentsService {
 
     if (!payment) throw new NotFoundException('Invoice payment not found');
 
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });

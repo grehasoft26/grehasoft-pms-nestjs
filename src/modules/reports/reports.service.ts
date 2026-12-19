@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
 import { staffProjectScope } from '../../core/utils/project-scope.util';
+import { isClientUser, isTeamMemberOnly } from '../../core/utils/role-access.util';
 import { aggregateInvoiceFinancials, computeInvoiceFinancials } from '../invoices/invoice-status';
 
 @Injectable()
@@ -11,12 +12,11 @@ export class ReportsService {
   // 1. DASHBOARD STATS REPORT
   // -------------------------------------------------------------
   async getDashboardStats(user: any) {
-    const roleName = user.role?.name || user.role_name;
     const userId = Number(user.id);
     const today = new Date().toISOString().split('T')[0];
 
     // CLIENT USER DASHBOARD STATS
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       const clientId = user.client_id || user.client?.id;
 
       if (!clientId) {
@@ -96,8 +96,9 @@ export class ReportsService {
       };
     }
 
-    // TEAM_MEMBER (EMPLOYEE) DASHBOARD STATS
-    if (roleName === 'TEAM_MEMBER') {
+    // TEAM_MEMBER (EMPLOYEE) DASHBOARD STATS: TEAM_MEMBER only. A team member who also holds another
+    // role gets that role's (staff) stats below, which have the same response shape.
+    if (isTeamMemberOnly(user)) {
       const memberRows = await this.prisma.projectMember.findMany({
         where: { user_id: userId },
         select: { project_id: true },

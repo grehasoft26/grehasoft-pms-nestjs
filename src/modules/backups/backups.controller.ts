@@ -23,6 +23,7 @@ import { PermissionsGuard } from '../../core/guards/permissions.guard';
 import { Permissions } from '../../core/decorators/permissions.decorator';
 import { CurrentUser } from '../../core/decorators/current-user.decorator';
 import { contentDisposition } from '../../core/utils/content-disposition.util';
+import { hasAnyRole } from '../../core/utils/role-access.util';
 
 @Controller('api/v1/backups')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -30,11 +31,8 @@ export class BackupsController {
   constructor(private readonly backupsService: BackupsService) {}
 
   private checkAdminPermission(user: any): void {
-    const isSuperUser = user?.is_superuser === true;
-    const isSuperAdminRole = user?.role?.name === 'SUPER_ADMIN';
-    const isAdminRole = user?.role?.name === 'ADMIN';
-
-    if (!isSuperUser && !isSuperAdminRole && !isAdminRole) {
+    // is_superuser, or an active SUPER_ADMIN / ADMIN role (primary or secondary)
+    if (user?.is_superuser !== true && !hasAnyRole(user, ['SUPER_ADMIN', 'ADMIN'])) {
       throw new ForbiddenException('Backup operations are restricted to Admin users only.');
     }
   }

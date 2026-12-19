@@ -4,7 +4,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../../core/prisma.service';
 import { PdfService } from '../../core/pdf.service';
 import { MailerService } from '../../core/mailer.service';
-import { getActiveRolePermissions, isSuperAdmin } from '../../core/utils/role-access.util';
+import { getActiveRolePermissions, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
 import { LEGACY_ADVANCE_SELECT, countedLegacyAdvancePaise, legacyAdvanceWhere } from './legacy-advance';
 import {
   INITIAL_PAYMENT_NOTE,
@@ -249,7 +249,7 @@ export class InvoicesService {
   }
 
   async findAll(user: any, query: { search?: string; client?: string; status?: string; all?: string; page?: string; limit?: string; month?: string }) {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
     const where: any = {};
     // Validated for every call; applied to the paginated list only. `all=true` callers (expense form picker, etc.) keep
     // receiving the complete list exactly as before.
@@ -270,7 +270,7 @@ export class InvoicesService {
       where.client_id = Number(query.client);
     }
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -336,7 +336,7 @@ export class InvoicesService {
   }
 
   async findOne(id: number, user: any) {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
     const invoice = await this.prisma.invoice.findUnique({
       where: { id },
       include: {
@@ -344,7 +344,7 @@ export class InvoicesService {
         items: true,
         // Staff see which payments already have an expense (one per payment); client portal users never do
         payments:
-          roleName === 'CLIENT'
+          isClient
             ? true
             : { include: { expense: { select: { id: true, title: true, amount: true, approval_status: true, deleted_at: true } } } },
       },
@@ -352,7 +352,7 @@ export class InvoicesService {
 
     if (!invoice) throw new NotFoundException('Invoice not found');
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -362,12 +362,11 @@ export class InvoicesService {
     }
 
     // Staff only: payment_expenses_total (client portal users never receive it)
-    return this.formatInvoice(invoice, { withPaymentExpenses: roleName !== 'CLIENT' });
+    return this.formatInvoice(invoice, { withPaymentExpenses: !isClient });
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify invoices.');
     }
 
@@ -456,8 +455,7 @@ export class InvoicesService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify invoices.');
     }
 
@@ -588,8 +586,7 @@ export class InvoicesService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify invoices.');
     }
 
@@ -619,7 +616,7 @@ export class InvoicesService {
 
     // Client-portal users only ever see their own invoices and payments
     let clientScope: number | null = null;
-    if (user.role?.name === 'CLIENT') {
+    if (isClientUser(user)) {
       const client = await this.prisma.client.findFirst({ where: { portal_users: { some: { id: user.id } } } });
       // A client account without a client record has no invoices (same as the list)
       clientScope = client ? client.id : -1;
@@ -702,7 +699,7 @@ export class InvoicesService {
     receivedPaise: number,
   ): Promise<{ period_collections: number | null; period_expenses: number | null; period_profit: number | null }> {
     const allowed =
-      user?.role?.name !== 'CLIENT' &&
+      !isClientUser(user) &&
       (isSuperAdmin(user) || getActiveRolePermissions(user).some((p) => (InvoicesService.CASH_FLOW_PERMISSIONS as readonly string[]).includes(p)));
     if (!allowed) return { period_collections: null, period_expenses: null, period_profit: null };
 

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
 import { canAccessProject, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
+import { USER_ROLES_INCLUDE, holdsClientRole } from '../../core/utils/role-access.util';
 
 @Injectable()
 export class ProjectsService {
@@ -143,9 +144,10 @@ export class ProjectsService {
     if (body.project_manager) {
       const pm = await this.prisma.user.findFirst({
         where: { id: Number(body.project_manager), deleted_at: null },
-        include: { role: true },
+        include: { role: true, ...USER_ROLES_INCLUDE },
       });
-      if (!pm || isClientUser(pm)) throw new BadRequestException({ project_manager: ['Project manager not found.'] });
+      // Any CLIENT assignment (primary or secondary) excludes the account
+      if (!pm || holdsClientRole(pm)) throw new BadRequestException({ project_manager: ['Project manager not found.'] });
     }
     if (body.department) {
       const dept = await this.prisma.department.findFirst({ where: { id: Number(body.department), deleted_at: null } });
@@ -170,8 +172,7 @@ export class ProjectsService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify project data.');
     }
 
@@ -203,8 +204,7 @@ export class ProjectsService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify project data.');
     }
 
@@ -235,8 +235,7 @@ export class ProjectsService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify project data.');
     }
 

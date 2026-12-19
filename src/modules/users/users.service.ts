@@ -6,11 +6,18 @@ import {
   USER_ROLES_INCLUDE,
   attachActiveRoles,
   getActiveRolePermissions,
+  getAssignedRoles,
   getEffectiveAccess,
+  isClientUser,
   isSuperAdmin,
 } from '../../core/utils/role-access.util';
 import { credentialPermissionsIn, isPrivilegedRoleName } from '../../core/utils/permission-catalog';
-import { userRolesCreateInput, userRolesReplaceInput } from '../../core/utils/user-roles.util';
+import {
+  userRolesCreateInput,
+  userRolesReplaceInput,
+  usersWithRoleIdWhere,
+  usersWithRoleNamesWhere,
+} from '../../core/utils/user-roles.util';
 
 @Injectable()
 export class UsersService {
@@ -29,8 +36,7 @@ export class UsersService {
   }
 
   async updateProfile(user: any, body: any, file?: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       const allowedFields = ['profile_photo'];
       for (const key of Object.keys(body)) {
         if (!allowedFields.includes(key)) {
@@ -88,9 +94,8 @@ export class UsersService {
       where: {
         deleted_at: null,
         is_active: true,
-        role: {
-          name: { in: eligibleRoles },
-        },
+        // Primary role or an active secondary role
+        ...usersWithRoleNamesWhere(eligibleRoles),
       },
       include: { role: true },
       orderBy: { name: 'asc' },
@@ -114,20 +119,24 @@ export class UsersService {
       where.department_id = Number(query.department);
     }
 
+    // Role filters match the primary role or an active secondary role. As before, role_name wins
+    // over role when both are sent. AND keeps them apart from the search OR below.
+    let roleFilter: Record<string, any> | null = null;
     if (query.role) {
       if (!isNaN(Number(query.role))) {
-        where.role_id = Number(query.role);
+        roleFilter = usersWithRoleIdWhere(Number(query.role));
       } else if (query.role === 'PROJECT_MANAGER') {
-        where.role = { name: { in: ['PROJECT_MANAGER', 'SUPER_ADMIN'] } };
+        roleFilter = usersWithRoleNamesWhere(['PROJECT_MANAGER', 'SUPER_ADMIN']);
       } else {
-        where.role = { name: query.role };
+        roleFilter = usersWithRoleNamesWhere([query.role]);
       }
     }
 
     if (query.role_name) {
       const names = query.role_name.split(',').map((r) => r.trim());
-      where.role = { name: { in: names } };
+      roleFilter = usersWithRoleNamesWhere(names);
     }
+    if (roleFilter) where.AND = [roleFilter];
 
     if (query.is_active !== undefined) {
       where.is_active = query.is_active.toLowerCase() === 'true';
@@ -272,14 +281,15 @@ export class UsersService {
   }
 
   async update(reqUser: any, id: number, body: any) {
+    // Every role the target holds (primary and secondary) decides how it is protected
     const existing = await this.prisma.user.findFirst({
       where: { id, deleted_at: null },
-      include: { role: true },
+      include: { role: true, ...USER_ROLES_INCLUDE },
     });
     if (!existing) throw new NotFoundException('User not found');
 
     const reqIsSuper = isSuperAdmin(reqUser);
-    const tgtIsSuper = isSuperAdmin(existing);
+    const tgtIsSuper = this.targetIsSuperAdmin(existing);
 
     if (tgtIsSuper && reqUser.id !== existing.id && !reqIsSuper) {
       throw new ForbiddenException({ role: 'Only Super Admins can modify other Super Admin accounts.' });
@@ -469,33 +479,51 @@ export class UsersService {
    */
   private accountProtection(reqUser: any, reqIsSuper: boolean, target: any): string | null {
     if (reqIsSuper) return null;
-    if (isSuperAdmin(target)) return 'a Super Admin account';
-    if (isPrivilegedRoleName(target.role?.name)) return `an account that has the ${target.role.name} role`;
+    // Multi-role: every role assigned to the target counts, primary and secondary, deleted or not
+    // (load the target with USER_ROLES_INCLUDE). A target loaded without user_roles is judged by
+    // its primary role, as before.
+    const assigned = getAssignedRoles(target);
+    if (this.targetIsSuperAdmin(target)) return 'a Super Admin account';
+    const privileged = this.targetPrivilegedRole(target);
+    if (privileged) return `an account that has the ${privileged.name} role`;
+    const permissions = assigned.flatMap((role) => (Array.isArray(role.permissions) ? (role.permissions as unknown[]) : []));
     // Re-roling, deactivating, deleting or taking over such an account would revoke or transfer credential access
-    const credential = credentialPermissionsIn(target.role?.permissions);
+    const credential = credentialPermissionsIn(permissions);
     if (credential.length > 0) return `an account whose role grants credential permissions (${credential.join(', ')})`;
-    const notHeld = this.permissionsNotHeld(reqUser, target.role);
+    const notHeld = this.permissionsNotHeld(reqUser, { permissions });
     if (notHeld.length > 0) {
       return `an account whose role grants permissions you do not have (${notHeld.join(', ')})`;
     }
     return null;
   }
 
+  /** is_superuser, or an ACTIVE SUPER_ADMIN role among every role assigned to the target. */
+  private targetIsSuperAdmin(target: any): boolean {
+    return isSuperAdmin({ ...target, roles: getAssignedRoles(target) });
+  }
+
+  /** The first privileged role (SUPER_ADMIN, ADMIN) assigned to the target, deleted or not. */
+  private targetPrivilegedRole(target: any): { name?: string | null } | undefined {
+    return getAssignedRoles(target).find((role) => isPrivilegedRoleName(role.name));
+  }
+
   async remove(reqUser: any, id: number) {
     const existing = await this.prisma.user.findFirst({
       where: { id, deleted_at: null },
-      include: { role: true },
+      // Every role the target holds (primary and secondary) decides how it is protected
+      include: { role: true, ...USER_ROLES_INCLUDE },
     });
     if (!existing) throw new NotFoundException('User not found');
 
     if (reqUser && existing.id === reqUser.id) {
       throw new ForbiddenException('You cannot delete your own account.');
     }
-    if (isSuperAdmin(existing) && !isSuperAdmin(reqUser)) {
+    if (this.targetIsSuperAdmin(existing) && !isSuperAdmin(reqUser)) {
       throw new ForbiddenException('Only Super Admins can delete Super Admin accounts.');
     }
-    if (isPrivilegedRoleName(existing.role?.name) && !isSuperAdmin(reqUser)) {
-      throw new ForbiddenException(`Only Super Admins can delete accounts that have the ${existing.role.name} role.`);
+    const privileged = this.targetPrivilegedRole(existing);
+    if (privileged && !isSuperAdmin(reqUser)) {
+      throw new ForbiddenException(`Only Super Admins can delete accounts that have the ${privileged.name} role.`);
     }
     const protection = this.accountProtection(reqUser, isSuperAdmin(reqUser), existing);
     if (protection) {
