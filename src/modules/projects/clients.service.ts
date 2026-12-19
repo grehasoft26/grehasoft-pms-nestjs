@@ -3,6 +3,7 @@ import * as crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma.service';
 import { PasswordUtil } from '../../core/utils/password.util';
+import { userRolesCreateInput } from '../../core/utils/user-roles.util';
 
 const DUPLICATE_COMPANY_MESSAGE = 'This company name is already registered.';
 export const CLIENT_HAS_INVOICES_MESSAGE = 'Cannot delete this client because invoices are associated with this client.';
@@ -488,6 +489,8 @@ export class ClientsService {
           email,
           password: hashedPassword,
           role_id: clientRole.id,
+          // Same call as role_id: the portal user's only role (CLIENT) is also its user_roles row
+          user_roles: userRolesCreateInput(clientRole.id),
           client_id: client.id,
           status: 'active',
           is_active: true,

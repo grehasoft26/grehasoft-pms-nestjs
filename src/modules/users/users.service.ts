@@ -4,6 +4,7 @@ import { PasswordUtil } from '../../core/utils/password.util';
 import { formatUserResponse } from './user.serializer';
 import { getActiveRolePermissions, getEffectiveAccess, isSuperAdmin } from '../../core/utils/role-access.util';
 import { credentialPermissionsIn, isPrivilegedRoleName } from '../../core/utils/permission-catalog';
+import { userRolesCreateInput, userRolesReplaceInput } from '../../core/utils/user-roles.util';
 
 @Injectable()
 export class UsersService {
@@ -220,6 +221,8 @@ export class UsersService {
         name: body.name || body.username,
         address: body.address || null,
         role_id: roleObj ? roleObj.id : null,
+        // Same call as role_id, so both are written atomically
+        user_roles: userRolesCreateInput(roleObj ? roleObj.id : null),
         department_id: body.department ? Number(body.department) : null,
         position: body.position || null,
         joining_date: body.joining_date ? new Date(body.joining_date) : null,
@@ -307,7 +310,11 @@ export class UsersService {
     if (body.is_active !== undefined) data.is_active = body.is_active;
     if (body.role !== undefined) {
       const roleId = await this.resolveRoleChange(reqUser, reqIsSuper, existing, body.role);
-      if (roleId !== undefined) data.role_id = roleId;
+      if (roleId !== undefined) {
+        data.role_id = roleId;
+        // Same update call as role_id: user_roles is replaced atomically with the new primary role
+        data.user_roles = userRolesReplaceInput(roleId);
+      }
     }
     if (body.department !== undefined) data.department_id = body.department ? Number(body.department) : null;
     if (body.client !== undefined) data.client_id = body.client ? Number(body.client) : null;

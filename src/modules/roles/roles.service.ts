@@ -180,8 +180,11 @@ export class RolesService {
     }
     this.assertNotOwnRole(reqUser, role, 'delete');
 
-    // Deleting a role in use would leave users on a deleted role; require reassignment first
-    const assignedUsers = await this.prisma.user.count({ where: { role_id: id, deleted_at: null } });
+    // Deleting a role in use would leave users on a deleted role; require reassignment first.
+    // "In use" = any active user holding it, as primary role (users.role_id) or through user_roles.
+    const assignedUsers = await this.prisma.user.count({
+      where: { deleted_at: null, OR: [{ role_id: id }, { user_roles: { some: { role_id: id } } }] },
+    });
     if (assignedUsers > 0) {
       throw new ConflictException(
         `Cannot delete role ${role.name}: ${assignedUsers} user(s) are still assigned to it. Reassign them first.`,
