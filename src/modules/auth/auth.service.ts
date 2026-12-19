@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../core/prisma.service';
 import { PasswordUtil } from '../../core/utils/password.util';
-import { DEACTIVATED_ROLE_MESSAGE, applyRoleStatus } from '../../core/utils/role-access.util';
+import { DEACTIVATED_ROLE_MESSAGE, USER_ROLES_INCLUDE, applyRoleStatus } from '../../core/utils/role-access.util';
 import { formatUserResponse } from '../users/user.serializer';
 
 @Injectable()
@@ -27,6 +27,7 @@ export class AuthService {
         role: true,
         department: true,
         client: true,
+        ...USER_ROLES_INCLUDE,
       },
     });
 
@@ -80,6 +81,8 @@ export class AuthService {
 
       const found = await this.prisma.user.findFirst({
         where: { id: userId, deleted_at: null, is_active: true },
+        // Primary role only: refresh just checks it before issuing a token; JwtStrategy resolves
+        // every assigned role on each request
         include: { role: true },
       });
 

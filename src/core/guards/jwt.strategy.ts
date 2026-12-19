@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma.service';
-import { DEACTIVATED_ROLE_MESSAGE, applyRoleStatus } from '../utils/role-access.util';
+import { DEACTIVATED_ROLE_MESSAGE, USER_ROLES_INCLUDE, applyRoleStatus, attachActiveRoles } from '../utils/role-access.util';
 import { requireJwtSecret } from '../utils/jwt-secret.util';
 
 @Injectable()
@@ -39,6 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         role: true,
         department: true,
         client: true,
+        ...USER_ROLES_INCLUDE,
       },
     });
 
@@ -46,12 +47,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User no longer exists or is inactive');
     }
 
-    // Users still assigned to a soft-deleted role are refused (is_superuser keeps access)
+    // Users still assigned to a soft-deleted PRIMARY role are refused (is_superuser keeps access)
     const active = applyRoleStatus(user);
     if (!active) {
       throw new UnauthorizedException(DEACTIVATED_ROLE_MESSAGE);
     }
 
-    return active;
+    // user.role stays the primary role; user.roles = every active assigned role (deleted ones dropped)
+    return attachActiveRoles(active);
   }
 }

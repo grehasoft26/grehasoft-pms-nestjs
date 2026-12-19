@@ -2,7 +2,13 @@ import { Injectable, BadRequestException, NotFoundException, ForbiddenException 
 import { PrismaService } from '../../core/prisma.service';
 import { PasswordUtil } from '../../core/utils/password.util';
 import { formatUserResponse } from './user.serializer';
-import { getActiveRolePermissions, getEffectiveAccess, isSuperAdmin } from '../../core/utils/role-access.util';
+import {
+  USER_ROLES_INCLUDE,
+  attachActiveRoles,
+  getActiveRolePermissions,
+  getEffectiveAccess,
+  isSuperAdmin,
+} from '../../core/utils/role-access.util';
 import { credentialPermissionsIn, isPrivilegedRoleName } from '../../core/utils/permission-catalog';
 import { userRolesCreateInput, userRolesReplaceInput } from '../../core/utils/user-roles.util';
 
@@ -13,11 +19,13 @@ export class UsersService {
   async getMe(user: any) {
     const freshUser = await this.prisma.user.findFirst({
       where: { id: user.id, deleted_at: null },
-      include: { role: true, department: true, client: true },
+      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
     });
     if (!freshUser) throw new NotFoundException('User not found');
-    // role_permissions stays as stored; effective access is what the backend guards actually allow
-    return { ...formatUserResponse(freshUser), ...getEffectiveAccess(freshUser) };
+    // role_permissions stays as stored (primary role); effective access is what the backend guards
+    // actually allow: the union over every active assigned role
+    const withRoles = attachActiveRoles(freshUser);
+    return { ...formatUserResponse(withRoles), ...getEffectiveAccess(withRoles) };
   }
 
   async updateProfile(user: any, body: any, file?: any) {

@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { CLIENT_ACCESS_KEY } from '../decorators/client-access.decorator';
-import { getActiveRolePermissions, isActiveRole, isSuperAdmin } from '../utils/role-access.util';
+import { getActiveRolePermissions, isClientUser, isSuperAdmin } from '../utils/role-access.util';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -46,11 +46,11 @@ export class PermissionsGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (clientAccess === true && isActiveRole(user.role) && user.role.name === 'CLIENT') {
+    if (clientAccess === true && isClientUser(user)) {
       return true;
     }
 
-    // Soft-deleted or missing roles grant no permissions
+    // Union over the user's active roles; soft-deleted or missing roles grant no permissions
     const userPermissions = getActiveRolePermissions(user);
 
     // Any one of the listed permissions is sufficient
