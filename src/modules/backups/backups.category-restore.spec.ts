@@ -128,6 +128,8 @@ describe('BackupsService category restore', () => {
     jest.spyOn(service as any, 'ensureExtractedCache').mockResolvedValue(CACHE);
     jest.spyOn(service as any, 'restoreMediaFiles').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'runFullSqlRestore').mockRejectedValue(new Error('full SQL restore must not run'));
+    // users/roles are never written by a category restore, so user_roles is never reconciled either
+    jest.spyOn(service as any, 'reconcileUserRolesAfterFullRestore').mockRejectedValue(new Error('user_roles reconciliation must not run'));
     jest.spyOn(service, 'generateBackup').mockResolvedValue({ id: 100, status: BackupStatus.PENDING } as any);
     // The safety-backup poll waits 1 s per check
     jest.spyOn(global, 'setTimeout').mockImplementation(((fn: () => void) => {
@@ -166,6 +168,8 @@ describe('BackupsService category restore', () => {
         expect(writesTo(model)).toEqual([]);
       }
       expect((service as any).runFullSqlRestore).not.toHaveBeenCalled();
+      expect((service as any).reconcileUserRolesAfterFullRestore).not.toHaveBeenCalled();
+      expect(result.user_roles_reconciliation).toBeUndefined();
     });
 
     it('restores several selected categories and nothing else', async () => {
