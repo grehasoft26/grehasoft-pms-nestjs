@@ -16,6 +16,7 @@ import { TriggerRestoreDto, ConflictStrategy } from './dto/trigger-restore.dto';
 import { BackupRecord, BackupType, BackupStatus } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as readline from 'readline';
 import { exec, spawn } from 'child_process';
 import { promisify } from 'util';
 import * as unzipper from 'unzipper';
@@ -51,6 +52,7 @@ const ENTITY_DISPLAY_NAMES: Record<string, string> = {
   employees: 'Employees',
   hr_documents: 'HR Documents',
   users: 'Team Members',
+  user_roles: 'User Role Assignments',
   roles: 'Roles & Permissions',
   departments: 'Departments',
   reminders: 'Reminders',
@@ -88,6 +90,20 @@ interface CategoryRestoreResult {
   restored: number;
   skipped: number;
   failed: number;
+}
+
+/**
+ * What a FULL restore did to user_roles afterwards (see reconcileUserRolesAfterFullRestore).
+ * - 'backup': the dump contained user_roles; its rows were kept, minus rows whose user or role no
+ *   longer exists, plus any missing primary-role row.
+ * - 'rebuilt_from_primary_role': an older dump without user_roles; every row was replaced by one
+ *   row per restored user from users.role_id (no stale rows from before the restore can survive).
+ */
+interface UserRolesReconciliation {
+  source: 'backup' | 'rebuilt_from_primary_role';
+  removed_rows: number;
+  inserted_primary_rows: number;
+  users_with_missing_primary_role: number;
 }
 
 /** Placeholder sanitizeRecordForSnapshot writes instead of a password; never restored. */
@@ -444,9 +460,12 @@ export class BackupsService {
       if (jobInfo.isCancelled) throw new Error('Operation cancelled by administrator.');
       const totalDocuments = Object.values(documentCounts).reduce((a, b) => a + b, 0);
 
-      // Generate Manifest v2
+      // Generate Manifest v2. manifest_version stays '2.0': anything else counts as a legacy backup
+      // (no category restore). includes_user_roles marks backups that contain user_roles (multi-role);
+      // FULL restores do not rely on it, they inspect the SQL dump itself.
       const manifest = {
         manifest_version: '2.0',
+        includes_user_roles: true,
         application_name: 'Grehasoft PMS',
         backup_id: recordId,
         backup_type: dto.backupType,
@@ -670,6 +689,7 @@ export class BackupsService {
     const roles = await this.prisma.role.findMany();
     const depts = await this.prisma.department.findMany();
     const users = await this.prisma.user.findMany();
+    const userRoles = await this.prisma.userRole.findMany();
     const clients = await this.prisma.client.findMany();
     const portalAudits = await this.prisma.portalUserAudit.findMany();
     const projects = await this.prisma.project.findMany();
@@ -721,6 +741,7 @@ export class BackupsService {
     this.writeJsonSnapshot(dataDir, 'roles', roles, entityCounts);
     this.writeJsonSnapshot(dataDir, 'departments', depts, entityCounts);
     this.writeJsonSnapshot(dataDir, 'users', users, entityCounts);
+    this.writeJsonSnapshot(dataDir, 'user_roles', userRoles, entityCounts);
     this.writeJsonSnapshot(dataDir, 'clients', clients, entityCounts);
     this.writeJsonSnapshot(dataDir, 'portal_user_audit', portalAudits, entityCounts);
     this.writeJsonSnapshot(dataDir, 'projects', projects, entityCounts);
@@ -1181,6 +1202,13 @@ export class BackupsService {
       sqlContent += `-- Parent Reference Records: users --\n`;
       sqlContent += this.generateTableSql('users', users);
       this.writeJsonSnapshot(dataDir, 'users', users, entityCounts);
+
+      // Every role these users hold (primary and secondary), so the referenced roles are exported too
+      const userRoles = await this.prisma.userRole.findMany({ where: { user_id: { in: uArr } } });
+      userRoles.forEach((ur) => roleIds.add(ur.role_id));
+      sqlContent += `-- Reference Records: user_roles --\n`;
+      sqlContent += this.generateTableSql('user_roles', userRoles);
+      this.writeJsonSnapshot(dataDir, 'user_roles', userRoles, entityCounts);
     }
 
     if (roleIds.size > 0) {
@@ -1950,12 +1978,15 @@ export class BackupsService {
     // 8. Execute Database & File Restore
     try {
       let categoryResult: CategoryRestoreResult | null = null;
+      let userRolesReconciliation: UserRolesReconciliation | null = null;
       if (dto.restoreMode === 'FULL') {
         const sqlPath = path.join(cacheDir, 'database', 'database.sql');
         if (!fs.existsSync(sqlPath)) {
           throw new NotFoundException(`Database dump file database.sql was not found in backup #${id}.`);
         }
         await this.runFullSqlRestore(sqlPath);
+        // Directly after the SQL import, before anything else: user_roles must match the restored users
+        userRolesReconciliation = await this.reconcileUserRolesAfterFullRestore(sqlPath);
         await this.restoreMediaFiles(cacheDir, 'FULL');
       } else {
         categoryResult = await this.runCategoryJsonRestore(cacheDir, categorySelection!.tables, dto.conflictStrategy);
@@ -1969,6 +2000,7 @@ export class BackupsService {
         restore_mode: dto.restoreMode,
         conflict_strategy: dto.conflictStrategy,
         ...(categoryResult ? { selected_categories: categorySelection!.categories, ...categoryResult } : {}),
+        ...(userRolesReconciliation ? { user_roles_reconciliation: userRolesReconciliation } : {}),
         completed_at: new Date().toISOString(),
       };
     } catch (err) {
@@ -2070,6 +2102,75 @@ export class BackupsService {
       const readStream = fs.createReadStream(sqlPath);
       readStream.pipe(child.stdin);
     });
+  }
+
+  /** True when the SQL dump creates `tableName` (mysqldump writes "CREATE TABLE `name` (" at the start of a line). */
+  private async sqlDumpDefinesTable(sqlPath: string, tableName: string): Promise<boolean> {
+    const marker = `CREATE TABLE \`${tableName}\``;
+    const input = fs.createReadStream(sqlPath, { encoding: 'utf8' });
+    const lines = readline.createInterface({ input, crlfDelay: Infinity });
+    try {
+      for await (const line of lines) {
+        if (line.startsWith(marker)) return true;
+      }
+      return false;
+    } finally {
+      lines.close();
+      input.destroy();
+    }
+  }
+
+  /**
+   * Makes user_roles consistent with the users a FULL restore just wrote, in one transaction.
+   *
+   * mysqldump drops and recreates only the tables in the dump, so after restoring a dump made before
+   * multi-role (no user_roles table in it) the table would still hold the rows from BEFORE the
+   * restore: stale roles, possibly for other users with the same ids. Those must never survive:
+   * - older dump (no user_roles): every row is deleted and rebuilt as one row per user from the
+   *   restored users.role_id (primary role), as the user_roles migration's backfill does;
+   * - newer dump (user_roles restored from the backup): its rows are kept, except rows whose user or
+   *   role does not exist (possible because the import runs with FOREIGN_KEY_CHECKS=0), and a row is
+   *   added for any users.role_id that has none, so the primary role is always among the user's roles.
+   * Users whose role_id points to a missing role get no row (they are counted, not invented).
+   */
+  private async reconcileUserRolesAfterFullRestore(sqlPath: string): Promise<UserRolesReconciliation> {
+    const dumpHasUserRoles = await this.sqlDumpDefinesTable(sqlPath, 'user_roles');
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const removed = dumpHasUserRoles
+        ? await tx.$executeRaw`
+            DELETE ur FROM user_roles ur
+            LEFT JOIN users u ON u.id = ur.user_id
+            LEFT JOIN roles r ON r.id = ur.role_id
+            WHERE u.id IS NULL OR r.id IS NULL`
+        : await tx.$executeRaw`DELETE FROM user_roles`;
+
+      const inserted = await tx.$executeRaw`
+        INSERT INTO user_roles (user_id, role_id, created_at)
+        SELECT u.id, u.role_id, CURRENT_TIMESTAMP(3)
+        FROM users u
+        JOIN roles r ON r.id = u.role_id
+        WHERE NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role_id = u.role_id)`;
+
+      const missing = await tx.$queryRaw<{ n: bigint | number }[]>`
+        SELECT COUNT(*) AS n FROM users u
+        LEFT JOIN roles r ON r.id = u.role_id
+        WHERE u.role_id IS NOT NULL AND r.id IS NULL`;
+
+      return { removed, inserted, missingRole: Number(missing?.[0]?.n ?? 0) };
+    });
+
+    const reconciliation: UserRolesReconciliation = {
+      source: dumpHasUserRoles ? 'backup' : 'rebuilt_from_primary_role',
+      removed_rows: Number(result.removed),
+      inserted_primary_rows: Number(result.inserted),
+      users_with_missing_primary_role: result.missingRole,
+    };
+    this.logger.log(
+      `user_roles after FULL restore: source=${reconciliation.source}, removed=${reconciliation.removed_rows}, ` +
+        `inserted=${reconciliation.inserted_primary_rows}, users with missing primary role=${reconciliation.users_with_missing_primary_role}`,
+    );
+    return reconciliation;
   }
 
   /**

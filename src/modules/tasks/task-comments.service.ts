@@ -93,8 +93,7 @@ export class TaskCommentsService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to edit or delete comments.');
     }
 
@@ -119,8 +118,7 @@ export class TaskCommentsService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to edit or delete comments.');
     }
 

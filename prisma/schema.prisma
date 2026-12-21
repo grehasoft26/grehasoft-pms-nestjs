@@ -310,9 +310,26 @@ model Role {
   updated_at  DateTime  @updatedAt @db.DateTime(3)
   deleted_at  DateTime? @db.DateTime(3)
 
-  users User[]
+  users      User[]
+  user_roles UserRole[]
 
   @@map("roles")
+}
+
+/// Roles held by a user (multi-role). users.role_id stays the primary role and is always one of these rows.
+/// Written together with users.role_id in the same Prisma call; never read for authorization before Phase 2.
+model UserRole {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  role_id    Int
+  created_at DateTime @default(now()) @db.DateTime(3)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [role_id], references: [id], onDelete: Restrict)
+
+  @@unique([user_id, role_id])
+  @@index([role_id])
+  @@map("user_roles")
 }
 
 model Department {
@@ -356,6 +373,8 @@ model User {
   deleted_at     DateTime?  @db.DateTime(3)
 
   role       Role?       @relation(fields: [role_id], references: [id], onDelete: Restrict)
+  /// Every role the user holds (role_id above is the primary one and is always among them)
+  user_roles UserRole[]
   department Department? @relation(fields: [department_id], references: [id], onDelete: SetNull)
   client     Client?     @relation("ClientPortalUsers", fields: [client_id], references: [id], onDelete: SetNull)
 

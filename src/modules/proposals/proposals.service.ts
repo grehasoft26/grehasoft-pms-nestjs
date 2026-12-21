@@ -3,6 +3,7 @@ import { PrismaService } from '../../core/prisma.service';
 import { PdfService } from '../../core/pdf.service';
 import { MailerService } from '../../core/mailer.service';
 import { formatUserResponse } from '../users/user.serializer';
+import { isClientUser } from '../../core/utils/role-access.util';
 
 @Injectable()
 export class ProposalsService {
@@ -45,7 +46,7 @@ export class ProposalsService {
   }
 
   async findAll(user: any, query: { lead?: string; leadId?: string; status?: string; search?: string; all?: string; page?: string; limit?: string }) {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
     const where: any = {};
 
     const leadId = Number(query.lead || query.leadId);
@@ -67,7 +68,7 @@ export class ProposalsService {
       ];
     }
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -122,7 +123,7 @@ export class ProposalsService {
   }
 
   async findOne(id: number, user: any) {
-    const roleName = user.role?.name;
+    const isClient = isClientUser(user);
     const proposal = await this.prisma.proposal.findUnique({
       where: { id },
       include: {
@@ -134,7 +135,7 @@ export class ProposalsService {
 
     if (!proposal) throw new NotFoundException('Proposal not found');
 
-    if (roleName === 'CLIENT') {
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -147,8 +148,7 @@ export class ProposalsService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify proposals.');
     }
 
@@ -196,8 +196,7 @@ export class ProposalsService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify proposals.');
     }
 
@@ -240,8 +239,7 @@ export class ProposalsService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify proposals.');
     }
 
@@ -253,8 +251,7 @@ export class ProposalsService {
   }
 
   async convertToProject(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to convert proposals.');
     }
 

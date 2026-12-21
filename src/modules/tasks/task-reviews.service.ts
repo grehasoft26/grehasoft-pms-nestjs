@@ -1,6 +1,26 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
-import { canAccessProject, projectScopeFor } from '../../core/utils/project-scope.util';
+import { canAccessProject, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
+import { hasAnyRole, hasRole } from '../../core/utils/role-access.util';
+
+/**
+ * The role a review is recorded under (task_reviews.reviewed_by_role), decided the same way for
+ * every request whatever order the roles were assigned in: the highest-ranked active role wins.
+ *   1. SUPER_ADMIN or ADMIN    → 'ADMIN'
+ *   2. PROJECT_MANAGER         → 'PM'
+ *   3. is_superuser (no role above) → 'ADMIN'
+ *   otherwise null (may not review)
+ * Single-role users get the same value as before (is_superuser only decided it when the role
+ * itself was not one of the three, so is_superuser + PROJECT_MANAGER stays 'PM').
+ */
+export function reviewerRoleFor(user: any): 'ADMIN' | 'PM' | null {
+  const isAdmin = hasAnyRole(user, ['SUPER_ADMIN', 'ADMIN']);
+  const isProjectManager = hasRole(user, 'PROJECT_MANAGER');
+  // Values of the ReviewedByRole enum (not role names)
+  if (isAdmin) return 'ADMIN';
+  if (isProjectManager) return 'PM';
+  return user?.is_superuser ? 'ADMIN' : null;
+}
 
 @Injectable()
 export class TaskReviewsService {
@@ -22,8 +42,7 @@ export class TaskReviewsService {
   }
 
   async findAll(user: any, query: { task?: string }) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       return [];
     }
 
@@ -66,18 +85,11 @@ export class TaskReviewsService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify task reviews.');
     }
 
-    const roleMap: Record<string, string> = {
-      SUPER_ADMIN: 'ADMIN',
-      ADMIN: 'ADMIN',
-      PROJECT_MANAGER: 'PM',
-    };
-
-    const reviewedByRole = roleMap[roleName] || (user.is_superuser ? 'ADMIN' : null);
+    const reviewedByRole = reviewerRoleFor(user);
     if (!reviewedByRole) {
       throw new ForbiddenException('Only SUPER_ADMIN and PROJECT_MANAGER can review files.');
     }

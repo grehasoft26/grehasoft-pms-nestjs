@@ -2,7 +2,8 @@ import { Injectable, NotFoundException, ForbiddenException, BadRequestException 
 import { PrismaService } from '../../core/prisma.service';
 import { ProjectActivityLogsService } from './services/project-activity-logs.service';
 import { formatUserResponse } from '../users/user.serializer';
-import { canAccessProject, projectScopeFor } from '../../core/utils/project-scope.util';
+import { canAccessProject, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
+import { USER_ROLES_INCLUDE, holdsClientRole } from '../../core/utils/role-access.util';
 
 @Injectable()
 export class ProjectMembersService {
@@ -23,14 +24,13 @@ export class ProjectMembersService {
   }
 
   async findAll(user: any, query: { project?: string }) {
-    const roleName = user.role?.name;
     const where: any = {};
 
     if (query.project) {
       where.project_id = Number(query.project);
     }
 
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       return query.project ? [] : { count: 0, next: null, previous: null, results: [] };
     }
     // Members of projects in the caller's scope only (previously only TEAM_MEMBER was scoped)
@@ -77,8 +77,7 @@ export class ProjectMembersService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify project members.');
     }
 
@@ -88,8 +87,12 @@ export class ProjectMembersService {
     // Project and user ids come from the form: the project must be one the caller manages
     // (in scope), and the user must be an existing, non-deleted, non-client account
     await this.assertProjectInScope(user, projectId, 'Project not found');
-    const member = await this.prisma.user.findFirst({ where: { id: userId, deleted_at: null }, include: { role: true } });
-    if (!member || member.role?.name === 'CLIENT') {
+    const member = await this.prisma.user.findFirst({
+      where: { id: userId, deleted_at: null },
+      include: { role: true, ...USER_ROLES_INCLUDE },
+    });
+    // Any CLIENT assignment (primary or secondary) excludes the account
+    if (!member || holdsClientRole(member)) {
       throw new BadRequestException({ user: 'User not found.' });
     }
 
@@ -121,8 +124,7 @@ export class ProjectMembersService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify project members.');
     }
 
@@ -152,8 +154,7 @@ export class ProjectMembersService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify project members.');
     }
 

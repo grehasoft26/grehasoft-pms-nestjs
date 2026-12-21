@@ -169,7 +169,13 @@ describe('existing filters and scoping are kept next to the search', () => {
   it('users: active flag and role filter', async () => {
     const prisma = buildPrisma();
     await new UsersService(prisma).findAll({ page: '1', search: 'ann', is_active: 'true', role_name: 'DEVELOPER, DESIGNER' });
-    expect(lastWhere(prisma, 'user')).toMatchObject({ is_active: true, role: { name: { in: ['DEVELOPER', 'DESIGNER'] } }, OR: expect.any(Array) });
+    // Multi-role: the role filter matches the primary role or an active secondary role, kept in AND
+    // so it does not collide with the search OR
+    expect(lastWhere(prisma, 'user')).toMatchObject({
+      is_active: true,
+      AND: [{ OR: expect.arrayContaining([{ role: { name: { in: ['DEVELOPER', 'DESIGNER'] } } }]) }],
+      OR: expect.any(Array),
+    });
   });
 
   it('departments and task types: soft-deleted rows stay excluded', async () => {

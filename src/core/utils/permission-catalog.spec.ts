@@ -55,7 +55,10 @@ describe('permission catalog consistency', () => {
   });
 
   it('every role name compared in backend code is a built-in (protected) role', () => {
-    const roleContext = /(role\??\.name|roleName|role_name|\.includes\(roleName\)|SUPER_ADMIN:)/;
+    // Multi-role: names are also compared through hasRole / hasAnyRole, role-name constants
+    // (*_ROLE_NAME, *_ROLES, *_ROLE_NAMES) and the user_roles filters (usersWithRoleNamesWhere)
+    const roleContext =
+      /(role\??\.name|roleName|role_name|\.includes\(roleName\)|SUPER_ADMIN:|hasRole\(|hasAnyRole\(|_ROLE_NAME\s*=|_ROLES\s*=|_ROLE_NAMES\s*=|usersWithRoleNamesWhere\()/;
     const compared = new Set<string>();
     for (const f of files) {
       for (const line of read(f).split('\n')) {

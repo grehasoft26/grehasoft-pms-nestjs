@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../core/prisma.service';
 import { PdfService } from '../../core/pdf.service';
 import { resolveClientForUser } from '../../core/utils/client-scope.util';
+import { hasAnyRole, hasRole, isClientUser } from '../../core/utils/role-access.util';
 import { CreateSeoReportDto } from './dto/create-seo-report.dto';
 import { UpdateSeoReportDto } from './dto/update-seo-report.dto';
 import {
@@ -34,19 +35,20 @@ export class SeoReportsService {
   // -------------------------------------------------------------
   // HELPER: ROLE CHECKS
   // -------------------------------------------------------------
+  // Multi-role: any active role counts (role-access.util); SEO_EXECUTIVE narrows only users without a
+  // privileged SEO-report ROLE (see SeoService; is_superuser does not lift it, as before)
+  private static readonly PRIVILEGED_ROLES = ['SUPER_ADMIN', 'SEO_MANAGER', 'ADMIN'];
+
   private isPrivileged(user: any): boolean {
-    const role = user?.role?.name || user?.role_name;
-    return user?.is_superuser || role === 'SUPER_ADMIN' || role === 'SEO_MANAGER' || role === 'ADMIN';
+    return !!user?.is_superuser || hasAnyRole(user, SeoReportsService.PRIVILEGED_ROLES);
   }
 
   private isClient(user: any): boolean {
-    const role = user?.role?.name || user?.role_name;
-    return role === 'CLIENT';
+    return isClientUser(user);
   }
 
   private isExecutive(user: any): boolean {
-    const role = user?.role?.name || user?.role_name;
-    return role === 'SEO_EXECUTIVE';
+    return hasRole(user, 'SEO_EXECUTIVE') && !hasAnyRole(user, SeoReportsService.PRIVILEGED_ROLES);
   }
 
   // -------------------------------------------------------------

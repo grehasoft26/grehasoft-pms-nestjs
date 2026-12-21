@@ -12,13 +12,21 @@ const buildDb = () => {
     { id: 3, name: 'EDITOR', description: '', permissions: ['VIEW_TASKS'], deleted_at: null },
     { id: 4, name: 'UNUSED', description: '', permissions: [], deleted_at: null },
   ];
+  // user_roles mirrors role_id (Phase 1 dual-write); tests may add secondary rows
   const users: any[] = [
-    { id: 10, role_id: 1, deleted_at: null },
-    { id: 11, role_id: 3, deleted_at: null },
-    { id: 12, role_id: 4, deleted_at: new Date() }, // soft-deleted user does not block deletion
+    { id: 10, role_id: 1, deleted_at: null, user_roles: [{ role_id: 1 }] },
+    { id: 11, role_id: 3, deleted_at: null, user_roles: [{ role_id: 3 }] },
+    { id: 12, role_id: 4, deleted_at: new Date(), user_roles: [{ role_id: 4 }] }, // soft-deleted user does not block deletion
   ];
-  const matches = (row: any, where: any = {}) =>
-    Object.entries(where).every(([k, v]) => (v === null ? row[k] === null || row[k] === undefined : row[k] === v));
+  // Equality filters plus the two operators RolesService.remove uses: OR and relation `some`
+  const matches = (row: any, where: any = {}): boolean =>
+    Object.entries(where).every(([k, v]: [string, any]) => {
+      if (k === 'OR') return (v as any[]).some((w) => matches(row, w));
+      if (v && typeof v === 'object' && !(v instanceof Date) && 'some' in v) {
+        return (row[k] || []).some((child: any) => matches(child, v.some));
+      }
+      return v === null ? row[k] === null || row[k] === undefined : row[k] === v;
+    });
   const prisma: any = {
     role: {
       findFirst: jest.fn(async ({ where }: any) => roles.find((r) => matches(r, where)) ?? null),
@@ -90,6 +98,23 @@ describe('RolesService security', () => {
     it('allows deleting a role with no active users (soft-deleted users do not count)', async () => {
       await service.remove(4);
       expect(db.roles[3].deleted_at).toBeInstanceOf(Date);
+    });
+
+    it('refuses to delete a role an active user holds only through user_roles (secondary role)', async () => {
+      db.users[0].user_roles.push({ role_id: 4 }); // user 10: primary SUPER_ADMIN, secondary UNUSED
+      await expect(service.remove(4)).rejects.toThrow(ConflictException);
+      expect(db.roles[3].deleted_at).toBeNull();
+    });
+
+    it('counts a user once when the role is both their primary role and a user_roles row', async () => {
+      await expect(service.remove(3)).rejects.toThrow('1 user(s) are still assigned');
+    });
+
+    it("a soft-deleted user's user_roles rows do not block deletion", async () => {
+      db.users[2].user_roles.push({ role_id: 2 }); // user 12 is soft-deleted
+      db.users[0].role_id = 1; // nobody active holds ADMIN (id 2)
+      await service.remove(2, superAdmin);
+      expect(db.roles[1].deleted_at).toBeInstanceOf(Date);
     });
 
     it('a deleted role cannot be updated or deleted again', async () => {

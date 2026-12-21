@@ -1,5 +1,8 @@
-import { isSuperAdmin } from './role-access.util';
+import { hasAnyRole, isClientUser, isSuperAdmin } from './role-access.util';
 import { resolveClientForUser } from './client-scope.util';
+
+// Re-exported: the one multi-role-aware CLIENT check (role-access.util)
+export { isClientUser };
 
 /**
  * Record-level project scope shared by the project and task modules.
@@ -19,12 +22,9 @@ export const NO_PROJECTS = { id: { in: [] as number[] } };
 /** Roles that existing task/comment/review rules treat as project managers (unchanged). */
 export const PROJECT_MANAGER_ROLE_NAMES = ['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER'];
 
+/** is_superuser, or any active role among PROJECT_MANAGER_ROLE_NAMES (primary or secondary). */
 export function isProjectManagerRole(user: any): boolean {
-  return !!user?.is_superuser || PROJECT_MANAGER_ROLE_NAMES.includes(user?.role?.name);
-}
-
-export function isClientUser(user: any): boolean {
-  return user?.role?.name === 'CLIENT' || user?.role_name === 'CLIENT';
+  return !!user?.is_superuser || hasAnyRole(user, PROJECT_MANAGER_ROLE_NAMES);
 }
 
 /** Project `where` fragment for staff (non-client) users; null means unrestricted. */

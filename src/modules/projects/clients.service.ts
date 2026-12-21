@@ -3,6 +3,11 @@ import * as crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma.service';
 import { PasswordUtil } from '../../core/utils/password.util';
+import { userRolesCreateInput } from '../../core/utils/user-roles.util';
+import { hasAnyRole, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
+
+/** Roles that see every client in the list (unchanged list; any active role counts). */
+const CLIENT_LIST_MANAGER_ROLES = ['SUPER_ADMIN', 'SEO_MANAGER', 'PROJECT_MANAGER', 'SALES_MANAGER'];
 
 const DUPLICATE_COMPANY_MESSAGE = 'This company name is already registered.';
 export const CLIENT_HAS_INVOICES_MESSAGE = 'Cannot delete this client because invoices are associated with this client.';
@@ -141,7 +146,6 @@ export class ClientsService {
   }
 
   async findAll(user: any, query: { all?: string; search?: string; page?: string; limit?: string; page_size?: string }) {
-    const roleName = user.role?.name;
     const where: any = { deleted_at: null };
 
     if (query.search && query.search.trim() !== '') {
@@ -156,7 +160,8 @@ export class ClientsService {
       ];
     }
 
-    if (roleName === 'CLIENT') {
+    const isClient = isClientUser(user);
+    if (isClient) {
       const client = await this.prisma.client.findFirst({
         where: { portal_users: { some: { id: user.id } } },
       });
@@ -174,10 +179,10 @@ export class ClientsService {
         orderBy: { id: 'desc' },
       });
 
-      const isAdminOrManager = user.is_superuser || ['SUPER_ADMIN', 'SEO_MANAGER', 'PROJECT_MANAGER', 'SALES_MANAGER'].includes(roleName);
+      const isAdminOrManager = user.is_superuser || hasAnyRole(user, CLIENT_LIST_MANAGER_ROLES);
 
       let allowedClients = clients;
-      if (!isAdminOrManager && roleName !== 'CLIENT') {
+      if (!isAdminOrManager && !isClient) {
         allowedClients = clients.filter((c) =>
           c.portal_users.some((u) => u.id === user.id),
         );
@@ -216,8 +221,7 @@ export class ClientsService {
   }
 
   async findOne(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       const client = await this.prisma.client.findFirst({
         where: { id, portal_users: { some: { id: user.id } }, deleted_at: null },
         include: { portal_users: true },
@@ -262,8 +266,7 @@ export class ClientsService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       const client = await this.prisma.client.findFirst({
         where: { id, portal_users: { some: { id: user.id } } },
       });
@@ -327,7 +330,7 @@ export class ClientsService {
       where: { client_id: id, is_active: true, deleted_at: null },
     });
 
-    const isSuper = user.is_superuser || user.role?.name === 'SUPER_ADMIN';
+    const isSuper = isSuperAdmin(user);
     if (activeUsers > 0 && !(isSuper && query.force === 'true')) {
       throw new BadRequestException({
         error: 'This client has active portal users. Please deactivate or remove all portal accounts before deleting the client.',
@@ -342,8 +345,7 @@ export class ClientsService {
   }
 
   async getClientProjects(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       const client = await this.prisma.client.findFirst({
         where: { id, portal_users: { some: { id: user.id } } },
       });
@@ -488,6 +490,8 @@ export class ClientsService {
           email,
           password: hashedPassword,
           role_id: clientRole.id,
+          // Same call as role_id: the portal user's only role (CLIENT) is also its user_roles row
+          user_roles: userRolesCreateInput(clientRole.id),
           client_id: client.id,
           status: 'active',
           is_active: true,

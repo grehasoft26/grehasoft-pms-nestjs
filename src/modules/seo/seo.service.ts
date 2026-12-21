@@ -2,6 +2,8 @@ import { Injectable, ForbiddenException, NotFoundException, BadRequestException,
 import { PrismaService } from '../../core/prisma.service';
 import { CredentialCryptoService } from '../../core/credential-crypto.service';
 import { canRevealCredentials, credentialCryptoHttpError } from '../../core/utils/credential-access.util';
+import { hasAnyRole, hasRole, isClientUser } from '../../core/utils/role-access.util';
+import { usersWithRoleNamesWhere } from '../../core/utils/user-roles.util';
 import { CredentialAuditContext, CredentialAuditService } from '../credential-audit/credential-audit.service';
 
 /** AAD identifiers; must match on encrypt and decrypt. */
@@ -48,19 +50,22 @@ export class SeoService {
   // -------------------------------------------------------------
   // HELPER: ROLE CHECKS
   // -------------------------------------------------------------
+  // Multi-role: any active role counts (role-access.util). SEO_EXECUTIVE narrows the user to their
+  // own websites/keywords/logs, unless they also hold a privileged SEO ROLE (a manager who is also an
+  // executive keeps manager access). Other roles, and is_superuser (unchanged single-role
+  // behaviour), never lift the executive narrowing.
+  private static readonly PRIVILEGED_ROLES = ['SUPER_ADMIN', 'SEO_MANAGER'];
+
   private isPrivileged(user: any): boolean {
-    const role = user.role?.name || user.role_name;
-    return user.is_superuser || role === 'SUPER_ADMIN' || role === 'SEO_MANAGER';
+    return !!user.is_superuser || hasAnyRole(user, SeoService.PRIVILEGED_ROLES);
   }
 
   private isExecutive(user: any): boolean {
-    const role = user.role?.name || user.role_name;
-    return role === 'SEO_EXECUTIVE';
+    return hasRole(user, 'SEO_EXECUTIVE') && !hasAnyRole(user, SeoService.PRIVILEGED_ROLES);
   }
 
   private isClient(user: any): boolean {
-    const role = user.role?.name || user.role_name;
-    return role === 'CLIENT';
+    return isClientUser(user);
   }
 
   /** Non-privileged users may only save daily logs as draft or submitted (no self-approval). */
@@ -945,7 +950,8 @@ export class SeoService {
     }
 
     const execs = await this.prisma.user.findMany({
-      where: { role: { name: 'SEO_EXECUTIVE' } },
+      // SEO executives by primary or active secondary role
+      where: usersWithRoleNamesWhere(['SEO_EXECUTIVE']),
       select: { id: true, name: true, username: true },
     });
 

@@ -4,7 +4,7 @@ import { ProgressAggregationService } from '../projects/services/progress-aggreg
 import { ProjectActivityLogsService } from '../projects/services/project-activity-logs.service';
 import { formatUserResponse } from '../users/user.serializer';
 import { canAccessProject, isClientUser, isProjectManagerRole, projectScopeFor } from '../../core/utils/project-scope.util';
-import { getActiveRolePermissions, isSuperAdmin } from '../../core/utils/role-access.util';
+import { getActiveRolePermissions, isSuperAdmin, isTeamMemberOnly } from '../../core/utils/role-access.util';
 
 @Injectable()
 export class TasksService {
@@ -266,11 +266,11 @@ export class TasksService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify task data.');
     }
-    if (roleName === 'TEAM_MEMBER') {
+    // TEAM_MEMBER only: a team member who also holds another role (e.g. PROJECT_MANAGER) may create tasks
+    if (isTeamMemberOnly(user)) {
       throw new ForbiddenException('Team Members do not have permission to create or delete tasks.');
     }
 
@@ -328,8 +328,7 @@ export class TasksService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify task data.');
     }
 

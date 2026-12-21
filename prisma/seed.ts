@@ -155,6 +155,8 @@ async function main() {
         is_active: true,
         status: 'active',
         role_id: superAdminRole.id,
+        // Multi-role storage: the primary role is also the user's first user_roles row
+        user_roles: { create: [{ role_id: superAdminRole.id }] },
       },
     });
     console.log(`✓ Created Superuser: ${existingUser.username} (${existingUser.email})`);

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
 import { formatUserResponse } from '../users/user.serializer';
+import { hasAnyRole, isClientUser } from '../../core/utils/role-access.util';
 
 /** Longest lead-level "Last Notes" accepted (TEXT column; well under its 64 KB limit in utf8mb4). */
 export const LEAD_NOTES_MAX_LENGTH = 10000;
@@ -102,7 +103,6 @@ export class LeadsService {
   }
 
   async findAll(user: any, query: { status?: string; search?: string; all?: string; page?: string; limit?: string }) {
-    const roleName = user.role?.name;
     const where: any = { deleted_at: null };
 
     if (query.status) {
@@ -178,10 +178,9 @@ export class LeadsService {
     };
   }
 
-  /** Existing list rule: super admins and sales managers see every lead; others only assigned ones. */
+  /** Existing list rule: super admins and sales managers (any active role) see every lead; others only assigned ones. */
   private canSeeAllLeads(user: any): boolean {
-    const roleName = user?.role?.name;
-    return roleName === 'SUPER_ADMIN' || roleName === 'SALES_MANAGER' || !!user?.is_superuser;
+    return hasAnyRole(user, ['SUPER_ADMIN', 'SALES_MANAGER']) || !!user?.is_superuser;
   }
 
   async findOne(id: number, user: any) {
@@ -205,8 +204,7 @@ export class LeadsService {
   }
 
   async create(user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify lead data.');
     }
 
@@ -253,8 +251,7 @@ export class LeadsService {
   }
 
   async update(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify lead data.');
     }
 
@@ -310,8 +307,7 @@ export class LeadsService {
   }
 
   async remove(id: number, user: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify lead data.');
     }
 
@@ -326,8 +322,7 @@ export class LeadsService {
   }
 
   async convertToProject(id: number, user: any, body: any) {
-    const roleName = user.role?.name;
-    if (roleName === 'CLIENT') {
+    if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify lead data.');
     }
 
