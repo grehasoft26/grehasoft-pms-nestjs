@@ -85,7 +85,7 @@ describe('Report idle: sessions spanning the effective-date boundary (P1-A) and 
     else process.env[IDLE_EFFECTIVE_DATE_ENV] = v;
   };
   const addUser = (id: number, name = `Employee ${id}`) =>
-    users.push({ id, name, username: `emp${id}`, email: `e${id}@example.com`, position: null, department: { id: 1, name: 'Ops' } });
+    users.push({ id, name, username: `emp${id}`, email: `e${id}@example.com`, employee_code: `GS-26-${String(id).padStart(3, '0')}`, role: { name: 'TEAM_MEMBER' }, position: null, department: { id: 1, name: 'Ops' } });
   /** A desktop session with stored counters; `logout` null = still open (is_active_session). */
   const session = (userId: number, login: string, logout: string | null, prod: number, idle: number, extra: Row = {}): Row => {
     const row: Row = {

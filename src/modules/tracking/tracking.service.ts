@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { visibleEmployeeCode } from '../../core/utils/employee-code.util';
+import { usersNotClientWhere } from '../../core/utils/user-roles.util';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../../core/prisma.service';
@@ -1277,6 +1279,9 @@ export class TrackingService {
         name: true,
         username: true,
         email: true,
+        // Stored Employee Code; visibleEmployeeCode hides it for CLIENT users (CLIENT is only ever the primary role)
+        employee_code: true,
+        role: { select: { name: true } },
         tracking_profile: true,
       },
     });
@@ -1400,7 +1405,7 @@ export class TrackingService {
         last_name: u.name && u.name.split(' ').length > 1 ? u.name.split(' ').slice(1).join(' ') : '',
         full_name: u.name || u.username,
         email: u.email,
-        employee_code: `GS-26-${String(u.id).padStart(3, '0')}`,
+        employee_code: visibleEmployeeCode(u),
         is_tracking_enabled: u.tracking_profile?.is_tracking_enabled ?? true,
         screenshots_enabled: u.tracking_profile?.screenshots_enabled ?? true,
         status,
@@ -1934,6 +1939,8 @@ export class TrackingService {
         { name: { contains: search } },
         { username: { contains: search } },
         { email: { contains: search } },
+        // CLIENT users have no visible code, so a code search must not match their hidden one
+        { employee_code: { contains: search }, ...usersNotClientWhere() },
       ];
     }
 
@@ -1944,6 +1951,8 @@ export class TrackingService {
         name: true,
         username: true,
         email: true,
+        employee_code: true,
+        role: { select: { name: true } },
         position: true,
         department: { select: { id: true, name: true } },
       },
@@ -2084,7 +2093,7 @@ export class TrackingService {
         const fmtOrNull = (sec: number | null) => (sec === null ? null : formatDurationSec(sec));
 
         const fullName = u.name || u.username;
-        const empCode = `GS-26-${String(u.id).padStart(3, '0')}`;
+        const empCode = visibleEmployeeCode(u);
         const deptName = u.department?.name || 'General';
 
         // Same rule as the live dashboard: desktop sessions decide; a browser session counts only on
@@ -2398,7 +2407,8 @@ export class TrackingService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { department: true },
+      // role: the stored employee_code is hidden for CLIENT users
+      include: { department: true, role: true },
     });
     if (!user) throw new NotFoundException('User not found');
 
@@ -2494,7 +2504,7 @@ export class TrackingService {
     const avgActPct = activity.percentage;
     const fmtTotal = (t: NullableTotal) => (t.total === null ? null : formatDurationSec(t.total));
     const fullName = user.name || user.username;
-    const empCode = `GS-26-${String(user.id).padStart(3, '0')}`;
+    const empCode = visibleEmployeeCode(user);
 
     return {
       employee: {
@@ -2572,6 +2582,10 @@ export class TrackingService {
     data = data.map((row: any) => {
       const out: any = {};
       for (const [k, v] of Object.entries(row)) out[k] = exportValue(v, IDLE_DERIVED_EXPORT_KEYS.has(k));
+      // A user without an Employee Code (CLIENT, or staff not yet assigned) is exported as '-', not "null"
+      if ('employee_code' in out && (out.employee_code === null || out.employee_code === undefined || out.employee_code === '')) {
+        out.employee_code = '-';
+      }
       return out;
     });
 

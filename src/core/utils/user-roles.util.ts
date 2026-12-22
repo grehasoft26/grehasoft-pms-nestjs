@@ -30,6 +30,14 @@ export function usersWithRoleNamesWhere(names: string[]) {
   };
 }
 
+/**
+ * Users whose primary role is not CLIENT (or who have no role): the users that may show an Employee
+ * Code. CLIENT is exclusive and only ever the primary role, so the primary role decides.
+ */
+export function usersNotClientWhere() {
+  return { OR: [{ role_id: null }, { role: { name: { not: 'CLIENT' } } }] };
+}
+
 export function usersWithRoleIdWhere(roleId: number) {
   return {
     OR: [

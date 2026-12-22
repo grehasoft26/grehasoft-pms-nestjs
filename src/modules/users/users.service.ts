@@ -1,4 +1,22 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import {
+  EMPLOYEE_CODE_CONFLICT,
+  EMPLOYEE_CODE_PATTERN,
+  codeMatchesYear,
+  employeeCodeTakenByOther,
+  hasStaffRole,
+  isEmployeeCodeEligible,
+  isSupportedJoiningYear,
+  MAX_JOINING_YEAR,
+  MIN_JOINING_YEAR,
+  isEmployeeCodeUniqueError,
+  joiningYear,
+  nextEmployeeCode,
+  parseEmployeeCode,
+  twoDigitYear,
+  visibleEmployeeCode,
+  withJoiningYear,
+} from '../../core/utils/employee-code.util';
 import { PrismaService } from '../../core/prisma.service';
 import { PasswordUtil } from '../../core/utils/password.util';
 import { formatUserResponse } from './user.serializer';
@@ -18,6 +36,7 @@ import {
   userRolesReplaceInput,
   usersWithRoleIdWhere,
   usersWithRoleNamesWhere,
+  usersNotClientWhere,
 } from '../../core/utils/user-roles.util';
 
 type RoleRecord = { id: number; name: string; permissions?: unknown; deleted_at?: Date | null };
@@ -40,6 +59,51 @@ const toRoleId = (value: unknown): number | null => {
 
 /** True when a `client` request value links the user to a client (not empty/cleared). */
 const linksClient = (value: unknown): boolean => !!value && Number(value) !== 0;
+
+/**
+ * What an update does to the Employee Code:
+ *   none      unchanged (also: CLIENT users, whose stored code is kept but hidden);
+ *   generate  a new code for `year` (first joining date of a staff user, or a user becoming staff);
+ *   move      the joining year changed: `code` is the same serial with the new YY (`requested`), or the
+ *             suggested serial the user explicitly confirmed;
+ *   manual    a Super Admin correction.
+ */
+type EmployeeCodePlan =
+  | { kind: 'none' }
+  | { kind: 'generate'; year: number }
+  | { kind: 'move'; code: string; requested: string; year: number }
+  | { kind: 'manual'; code: string };
+
+/** How many times a new code is recomputed when a concurrent request took the same number. */
+const EMPLOYEE_CODE_ATTEMPTS = 5;
+
+const JOINING_DATE_REQUIRED = 'Joining Date is required for staff users. It sets the Employee Code.';
+
+/**
+ * A joining date from a request: undefined when not sent, null when cleared, otherwise a Date.
+ * An unreadable value is a 400 (it used to reach Prisma as an Invalid Date and fail with a 500).
+ */
+function requestedJoiningDate(value: unknown): Date | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const date = new Date(value as any);
+  if (Number.isNaN(date.getTime())) {
+    throw new BadRequestException({ joining_date: 'Enter a valid Joining Date.' });
+  }
+  // YY cannot tell 1926 from 2026: only 2000–2099 are supported
+  if (!isSupportedJoiningYear(joiningYear(date))) {
+    throw new BadRequestException({
+      joining_date: `Joining Date must be between ${MIN_JOINING_YEAR}-01-01 and ${MAX_JOINING_YEAR}-12-31.`,
+    });
+  }
+  return date;
+}
+
+/** A trimmed employee code from a request; null when empty. */
+const requestedCode = (value: unknown): string | null => {
+  const text = value === null || value === undefined ? '' : String(value).trim().toUpperCase();
+  return text === '' ? null : text;
+};
 
 @Injectable()
 export class UsersService {
@@ -172,6 +236,8 @@ export class UsersService {
         { name: { contains: search } },
         { username: { contains: search } },
         { email: { contains: search } },
+        // Hidden codes of CLIENT users are not searchable (a code search never lists a client)
+        { employee_code: { contains: search }, ...usersNotClientWhere() },
       ];
     }
 
@@ -257,29 +323,61 @@ export class UsersService {
 
     if (linksClient(body.client)) this.assertClientOnly(assigned);
 
+    // Employee Code: every non-CLIENT user with a joining date gets one from its year. Staff (a role, no
+    // CLIENT) must have the date; a user without a role or a CLIENT may be created without it.
+    const joiningDate = requestedJoiningDate(body.joining_date) ?? null;
+    const staff = isEmployeeCodeEligible(assigned);
+    if (hasStaffRole(assigned) && !joiningDate) {
+      throw new BadRequestException({ joining_date: JOINING_DATE_REQUIRED });
+    }
+    let manualCode: string | null = null;
+    const requested = requestedCode(body.employee_code);
+    if (requested !== null) {
+      if (!reqIsSuper) {
+        throw new ForbiddenException({ employee_code: 'Only Super Admins can set the Employee Code. It is assigned automatically.' });
+      }
+      if (!staff) throw new BadRequestException({ employee_code: 'CLIENT users do not have an Employee Code.' });
+      if (!joiningDate) throw new BadRequestException({ joining_date: JOINING_DATE_REQUIRED });
+      await this.assertValidManualCode(requested, joiningYear(joiningDate)!);
+      manualCode = requested;
+    }
+
     const primaryRoleId = assigned.length > 0 ? assigned[0].id : null;
     const hashedPassword = await PasswordUtil.hashPassword(body.password || 'password123');
 
-    const created = await this.prisma.user.create({
-      data: {
-        username: body.username,
-        email: body.email,
-        password: hashedPassword,
-        name: body.name || body.username,
-        address: body.address || null,
-        role_id: primaryRoleId,
-        // Same call as role_id, so both are written in one transaction
-        user_roles: userRolesCreateInput(primaryRoleId, assigned.map((role) => role.id)),
-        department_id: body.department ? Number(body.department) : null,
-        position: body.position || null,
-        joining_date: body.joining_date ? new Date(body.joining_date) : null,
-        salary_monthly: body.salary_monthly ? Number(body.salary_monthly) : null,
-        status: body.status || 'active',
-        client_id: body.client ? Number(body.client) : null,
-        profile_photo: body.profile_photo || null,
-      },
-      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
-    });
+    let created: any;
+    for (let attempt = 1; ; attempt++) {
+      // Highest issued serial + 1, recomputed when a concurrent request took the same number
+      const employeeCode = staff && joiningDate ? manualCode ?? (await nextEmployeeCode(this.prisma, joiningYear(joiningDate)!)) : null;
+      try {
+        created = await this.prisma.user.create({
+          data: {
+            username: body.username,
+            email: body.email,
+            password: hashedPassword,
+            name: body.name || body.username,
+            address: body.address || null,
+            role_id: primaryRoleId,
+            // Same call as role_id, so both are written in one transaction
+            user_roles: userRolesCreateInput(primaryRoleId, assigned.map((role) => role.id)),
+            department_id: body.department ? Number(body.department) : null,
+            position: body.position || null,
+            joining_date: joiningDate,
+            employee_code: employeeCode,
+            salary_monthly: body.salary_monthly ? Number(body.salary_monthly) : null,
+            status: body.status || 'active',
+            client_id: body.client ? Number(body.client) : null,
+            profile_photo: body.profile_photo || null,
+          },
+          include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
+        });
+        break;
+      } catch (error) {
+        if (!isEmployeeCodeUniqueError(error)) throw error;
+        if (manualCode) throw new BadRequestException({ employee_code: `${manualCode} is already assigned to another user.` });
+        if (attempt >= EMPLOYEE_CODE_ATTEMPTS) throw this.employeeCodeBusy();
+      }
+    }
 
     const phoneVal = body.phone !== undefined ? body.phone : body.mobile;
     if (phoneVal !== undefined || body.position || body.joining_date || body.salary_monthly || body.address) {
@@ -387,11 +485,38 @@ export class UsersService {
       data.password = await PasswordUtil.hashPassword(body.password);
     }
 
-    const updated = await this.prisma.user.update({
-      where: { id },
-      data,
-      include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
-    });
+    // Employee Code follows the roles and joining date the user will have after this update
+    const rolesAfter = newRoles ?? getAssignedRoles(existing);
+    const codePlan = await this.planEmployeeCodeUpdate(reqIsSuper, existing, body, rolesAfter);
+    // A CLIENT keeps its joining date (and any hidden code): a cleared date is ignored, so a former staff
+    // member who becomes staff again gets the same code back
+    if (!isEmployeeCodeEligible(rolesAfter) && data.joining_date === null) delete data.joining_date;
+
+    let updated: any;
+    for (let attempt = 1; ; attempt++) {
+      if (codePlan.kind === 'generate') data.employee_code = await nextEmployeeCode(this.prisma, codePlan.year);
+      else if (codePlan.kind !== 'none') data.employee_code = codePlan.code;
+      try {
+        updated = await this.prisma.user.update({
+          where: { id },
+          data,
+          include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
+        });
+        break;
+      } catch (error) {
+        // The unique index is the final guard: a code another request saved meanwhile is never shared
+        if (!isEmployeeCodeUniqueError(error) || codePlan.kind === 'none') throw error;
+        if (codePlan.kind === 'manual') {
+          throw new BadRequestException({ employee_code: `${codePlan.code} is already assigned to another user.` });
+        }
+        if (codePlan.kind === 'move') {
+          // Never fall back to another serial without the user's confirmation
+          const suggested = await nextEmployeeCode(this.prisma, codePlan.year);
+          throw this.employeeCodeConflict(existing.employee_code, codePlan.requested, suggested, codePlan.code !== codePlan.requested);
+        }
+        if (attempt >= EMPLOYEE_CODE_ATTEMPTS) throw this.employeeCodeBusy();
+      }
+    }
 
     const phoneVal = body.phone !== undefined ? body.phone : body.mobile;
     if (phoneVal !== undefined || body.position !== undefined || body.joining_date !== undefined || body.salary_monthly !== undefined || body.address !== undefined) {
@@ -425,6 +550,121 @@ export class UsersService {
     }
 
     return formatUserResponse(updated);
+  }
+
+  /**
+   * Decides the Employee Code change of an update (see EmployeeCodePlan). Rules:
+   * - CLIENT after the update: no change; a stored code stays hidden and returns if they become staff
+   *   (the joining date is kept too: update() ignores a cleared date for CLIENT users).
+   * - A staff role given to a user without one (no role, or CLIENT) needs a joining date.
+   * - Same joining year: no change, whatever the roles or primary role.
+   * - Joining year changed: the serial is kept and only YY changes (GS-26-003 → GS-25-003). When that
+   *   code belongs to someone else, a 409 EMPLOYEE_CODE_CONFLICT carries the next available code; the
+   *   update is saved only when the request repeats it in `confirm_employee_code`.
+   * - No code yet: one is generated when a joining date is entered for the first time, or when the user
+   *   becomes staff. A dated staff user without a code (legacy, not 2026) is left for the reviewed
+   *   assignment step of the production package, so other edits do not number them out of order.
+   * - A user's code cannot be removed by clearing the joining date.
+   * - `employee_code` itself: only a Super Admin may change it (same format, YY of the joining year, unique).
+   */
+  private async planEmployeeCodeUpdate(reqIsSuper: boolean, existing: any, body: any, rolesAfter: RoleRecord[] | any[]): Promise<EmployeeCodePlan> {
+    const staffAfter = isEmployeeCodeEligible(rolesAfter);
+    const staffBefore = isEmployeeCodeEligible(getAssignedRoles(existing));
+    const sentDate = requestedJoiningDate(body.joining_date);
+    const yearAfter = joiningYear(sentDate !== undefined ? sentDate : existing.joining_date);
+    const stored: string | null = existing.employee_code ?? null;
+
+    if (body.employee_code !== undefined) {
+      const requested = requestedCode(body.employee_code);
+      // An edit form re-sending the value it was shown is not a change
+      const unchanged = requested === stored || requested === visibleEmployeeCode(existing);
+      if (!unchanged) {
+        if (!reqIsSuper) {
+          throw new ForbiddenException({ employee_code: 'Only Super Admins can change the Employee Code. It is assigned automatically.' });
+        }
+        if (!staffAfter) throw new BadRequestException({ employee_code: 'CLIENT users do not have an Employee Code.' });
+        if (requested === null) throw new BadRequestException({ employee_code: 'A staff user’s Employee Code cannot be removed.' });
+        if (yearAfter === null) throw new BadRequestException({ joining_date: JOINING_DATE_REQUIRED });
+        await this.assertValidManualCode(requested, yearAfter, existing.id);
+        return { kind: 'manual', code: requested };
+      }
+    }
+
+    if (!staffAfter) return { kind: 'none' };
+
+    if (yearAfter === null) {
+      if (sentDate === null && stored) {
+        throw new BadRequestException({ joining_date: 'Joining Date cannot be removed from a user who has an Employee Code.' });
+      }
+      // Assigning a staff role to a user without one (no role, or CLIENT) requires the date
+      if (hasStaffRole(rolesAfter) && !hasStaffRole(getAssignedRoles(existing))) {
+        throw new BadRequestException({ joining_date: JOINING_DATE_REQUIRED });
+      }
+      return { kind: 'none' };
+    }
+    // A stored legacy date outside 2000–2099 never produces a code (sent dates are validated already)
+    if (!isSupportedJoiningYear(yearAfter)) return { kind: 'none' };
+
+    if (!stored) {
+      const firstDate = !existing.joining_date && !!sentDate;
+      // Becoming staff: from CLIENT, or a role-less user given a staff role
+      const becomesStaff = !staffBefore || (hasStaffRole(rolesAfter) && !hasStaffRole(getAssignedRoles(existing)));
+      return firstDate || becomesStaff ? { kind: 'generate', year: yearAfter } : { kind: 'none' };
+    }
+
+    if (!parseEmployeeCode(stored) || codeMatchesYear(stored, yearAfter)) return { kind: 'none' };
+
+    const target = withJoiningYear(stored, yearAfter);
+    if (!(await employeeCodeTakenByOther(this.prisma, target, existing.id))) {
+      return { kind: 'move', code: target, requested: target, year: yearAfter };
+    }
+    const suggested = await nextEmployeeCode(this.prisma, yearAfter);
+    const confirmed = requestedCode(body.confirm_employee_code);
+    if (confirmed === suggested) return { kind: 'move', code: suggested, requested: target, year: yearAfter };
+    throw this.employeeCodeConflict(stored, target, suggested, confirmed !== null);
+  }
+
+  /**
+   * 409 for a joining-year change whose code is taken. The frontend shows `suggested_employee_code` in a
+   * confirmation dialog and resends the update with `confirm_employee_code`; cancelling saves nothing.
+   */
+  private employeeCodeConflict(current: string | null, requested: string, suggested: string, staleConfirmation: boolean) {
+    const year = parseEmployeeCode(suggested)?.yy ?? '';
+    const lead = staleConfirmation
+      ? `The suggested code was taken by another user in the meantime. ${requested} is already assigned to another user.`
+      : `${requested} is already assigned to another user.`;
+    return new ConflictException({
+      code: EMPLOYEE_CODE_CONFLICT,
+      employee_code: `${lead} The next available code for 20${year} is ${suggested}. Confirm to use ${suggested}, or cancel to keep the current Joining Date and Employee Code.`,
+      current_employee_code: current,
+      requested_employee_code: requested,
+      suggested_employee_code: suggested,
+    });
+  }
+
+  /** Every retry of a new code collided with concurrent requests. */
+  private employeeCodeBusy() {
+    return new ConflictException({
+      employee_code: 'Could not assign an Employee Code because other users were being saved at the same time. Please try again.',
+    });
+  }
+
+  /** A Super Admin's manual code: GS-YY-NNN, YY of the joining year, not held by another user. */
+  private async assertValidManualCode(code: string, year: number, userId?: number) {
+    if (code.length > 20 || !EMPLOYEE_CODE_PATTERN.test(code)) {
+      throw new BadRequestException({ employee_code: 'Employee Code must look like GS-YY-NNN, for example GS-26-001.' });
+    }
+    if (!codeMatchesYear(code, year)) {
+      throw new BadRequestException({
+        employee_code: `Employee Code must start with GS-${twoDigitYear(year)}- because the Joining Date is in ${year}.`,
+      });
+    }
+    if (parseEmployeeCode(code)!.serial < 1) {
+      throw new BadRequestException({ employee_code: 'The Employee Code number must be 001 or higher.' });
+    }
+    if (await employeeCodeTakenByOther(this.prisma, code, userId)) {
+      throw new BadRequestException({ employee_code: `${code} is already assigned to another user.` });
+    }
   }
 
   /**

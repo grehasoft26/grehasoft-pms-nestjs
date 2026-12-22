@@ -361,6 +361,8 @@ model User {
   department_id  Int?
   position       String?    @db.VarChar(100)
   joining_date   DateTime?  @db.Date
+  /// Permanent Employee Code GS-YY-NNN (YY = joining year). One per user, never per role; CLIENT users get none
+  employee_code  String?    @unique @db.VarChar(20)
   salary_monthly Decimal?   @db.Decimal(10, 2)
   status         UserStatus @default(active)
   client_id      Int?

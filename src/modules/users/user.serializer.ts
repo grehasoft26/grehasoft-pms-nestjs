@@ -1,4 +1,5 @@
 import { getActiveRoles } from '../../core/utils/role-access.util';
+import { visibleEmployeeCode } from '../../core/utils/employee-code.util';
 
 /**
  * Multi-role API fields:
@@ -63,6 +64,8 @@ export function formatUserResponse(user: any) {
     last_login: user.last_login ? user.last_login.toISOString() : null,
     position: user.position || null,
     joining_date: user.joining_date ? user.joining_date.toISOString().split('T')[0] : null,
+    // Permanent GS-YY-NNN code; null for CLIENT users (a former staff member's code stays stored but hidden)
+    employee_code: visibleEmployeeCode(user),
     salary_monthly: user.salary_monthly ? String(user.salary_monthly) : null,
     address: user.address || null,
     employee_phone: user.employee ? user.employee.phone : null,

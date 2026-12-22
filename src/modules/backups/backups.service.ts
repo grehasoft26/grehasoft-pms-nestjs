@@ -106,6 +106,16 @@ interface UserRolesReconciliation {
   users_with_missing_primary_role: number;
 }
 
+/**
+ * What a FULL restore did about users.employee_code (see ensureEmployeeCodeColumnAfterFullRestore).
+ * column_added is true when the dump predates Employee Codes: the column and its unique index were
+ * recreated, and 2026 staff got their codes back by the approved backfill rule (GS-26-<id>).
+ */
+interface EmployeeCodeRestore {
+  column_added: boolean;
+  backfilled_2026_codes: number;
+}
+
 /** Placeholder sanitizeRecordForSnapshot writes instead of a password; never restored. */
 const SNAPSHOT_REDACTED = '[REDACTED]';
 
@@ -1979,6 +1989,7 @@ export class BackupsService {
     try {
       let categoryResult: CategoryRestoreResult | null = null;
       let userRolesReconciliation: UserRolesReconciliation | null = null;
+      let employeeCodeRestore: EmployeeCodeRestore | null = null;
       if (dto.restoreMode === 'FULL') {
         const sqlPath = path.join(cacheDir, 'database', 'database.sql');
         if (!fs.existsSync(sqlPath)) {
@@ -1987,6 +1998,8 @@ export class BackupsService {
         await this.runFullSqlRestore(sqlPath);
         // Directly after the SQL import, before anything else: user_roles must match the restored users
         userRolesReconciliation = await this.reconcileUserRolesAfterFullRestore(sqlPath);
+        // A dump made before Employee Codes recreates users without the column the app now reads
+        employeeCodeRestore = await this.ensureEmployeeCodeColumnAfterFullRestore();
         await this.restoreMediaFiles(cacheDir, 'FULL');
       } else {
         categoryResult = await this.runCategoryJsonRestore(cacheDir, categorySelection!.tables, dto.conflictStrategy);
@@ -2001,6 +2014,7 @@ export class BackupsService {
         conflict_strategy: dto.conflictStrategy,
         ...(categoryResult ? { selected_categories: categorySelection!.categories, ...categoryResult } : {}),
         ...(userRolesReconciliation ? { user_roles_reconciliation: userRolesReconciliation } : {}),
+        ...(employeeCodeRestore?.column_added ? { employee_code_restore: employeeCodeRestore } : {}),
         completed_at: new Date().toISOString(),
       };
     } catch (err) {
@@ -2171,6 +2185,39 @@ export class BackupsService {
         `inserted=${reconciliation.inserted_primary_rows}, users with missing primary role=${reconciliation.users_with_missing_primary_role}`,
     );
     return reconciliation;
+  }
+
+  /**
+   * After a FULL restore: users.employee_code must exist. A dump made before Employee Codes recreates
+   * `users` without it, and every user query would then fail. The column and unique index are added
+   * back and the approved backfill rule is re-applied (staff with a 2026 joining date get GS-26-<id>;
+   * others stay empty for review, as in the production package). A dump that has the column is left as is.
+   */
+  private async ensureEmployeeCodeColumnAfterFullRestore(): Promise<EmployeeCodeRestore> {
+    const present = await this.prisma.$queryRaw<{ n: bigint | number }[]>`
+      SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'employee_code'`;
+    if (Number(present?.[0]?.n ?? 0) > 0) return { column_added: false, backfilled_2026_codes: 0 };
+
+    // DDL commits on its own in MySQL, so these are not in a transaction
+    await this.prisma.$executeRaw`ALTER TABLE users ADD COLUMN employee_code VARCHAR(20) NULL`;
+    await this.prisma.$executeRaw`CREATE UNIQUE INDEX users_employee_code_key ON users(employee_code)`;
+    const backfilled = await this.prisma.$executeRaw`
+      UPDATE users u
+      LEFT JOIN roles r ON r.id = u.role_id
+      SET u.employee_code = CONCAT('GS-26-', IF(u.id < 1000, LPAD(u.id, 3, '0'), u.id))
+      WHERE u.employee_code IS NULL
+        AND u.joining_date >= '2026-01-01' AND u.joining_date < '2027-01-01'
+        AND (r.name IS NULL OR r.name <> 'CLIENT')
+        AND NOT EXISTS (
+          SELECT 1 FROM user_roles ur JOIN roles cr ON cr.id = ur.role_id
+          WHERE ur.user_id = u.id AND cr.name = 'CLIENT'
+        )`;
+    this.logger.warn(
+      `FULL restore: the dump had no users.employee_code; the column was added and ${Number(backfilled)} 2026 staff codes were restored. ` +
+        'Other staff codes must be reassigned through the reviewed Employee Code step.',
+    );
+    return { column_added: true, backfilled_2026_codes: Number(backfilled) };
   }
 
   /**

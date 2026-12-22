@@ -48,6 +48,8 @@ const buildDb = () => {
     role: { findFirst: jest.fn(async ({ where }: any) => roles.find((r) => matches(r, where)) ?? null) },
     user: {
       findFirst: jest.fn(async ({ where }: any) => withRole(users.find((u) => matches(u, where)))),
+      // Employee Code serial lookup (no codes issued yet)
+      findMany: jest.fn(async () => []),
       update: jest.fn(async ({ where, data }: any) => withRole(Object.assign(users.find((u) => u.id === where.id), data))),
       create: jest.fn(async ({ data }: any) => {
         const u = { id: users.length + 100, deleted_at: null, is_superuser: false, ...data };
@@ -99,7 +101,7 @@ describe('User role assignment security (HTTP, Phase 2.1)', () => {
     };
   };
   const SUPER = 1, ADMIN = 2, OTHER_ADMIN = 3, PM = 4, MEMBER = 5, ROOT = 9;
-  const newUser = (role: any) => ({ username: `u${Math.random().toString(36).slice(2, 8)}`, email: 'n@x.test', name: 'New', password: 'Password123', role });
+  const newUser = (role: any) => ({ username: `u${Math.random().toString(36).slice(2, 8)}`, email: 'n@x.test', name: 'New', password: 'Password123', joining_date: '2026-01-15', role });
 
   describe('privileged roles (SUPER_ADMIN, ADMIN)', () => {
     it('a non-super user cannot create a SUPER_ADMIN account (by id or by name)', async () => {

@@ -24,7 +24,9 @@ const buildDb = () => {
     { id: 3, name: 'Member', username: 'member', email: 'm@x.test', role_id: 3, is_superuser: false, deleted_at: null as Date | null },
     { id: 4, name: 'Root', username: 'root', email: 'r@x.test', role_id: null as number | null, is_superuser: true, deleted_at: null as Date | null },
     // Ordinary account whose (empty) access every requester covers
-    { id: 5, name: 'Newcomer', username: 'newcomer', email: 'n@x.test', role_id: null as number | null, is_superuser: false, deleted_at: null as Date | null },
+    { id: 5, name: 'Newcomer', username: 'newcomer', email: 'n@x.test', role_id: null as number | null, is_superuser: false, deleted_at: null as Date | null,
+    // A staff role needs a joining date (Employee Code)
+    joining_date: new Date('2026-01-15') },
   ];
   const matches = (row: any, where: any = {}): boolean =>
     Object.entries(where).every(([k, v]: [string, any]) => {
@@ -38,6 +40,8 @@ const buildDb = () => {
     role: { findFirst: jest.fn(async ({ where }: any) => roles.find((r) => matches(r, where)) ?? null) },
     user: {
       findFirst: jest.fn(async ({ where }: any) => withRelations(users.find((u) => matches(u, where)))),
+      // Employee Code serials (none stored in this fixture)
+      findMany: jest.fn(async () => []),
       update: jest.fn(async ({ where, data }: any) => {
         const u = users.find((x) => x.id === where.id)!;
         Object.assign(u, data);
