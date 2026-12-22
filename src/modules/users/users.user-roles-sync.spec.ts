@@ -36,6 +36,8 @@ describe('user_roles dual-write (Phase 1)', () => {
         findFirst: jest.fn(async () => ({ id: 5, role_id: 4, role: ROLES[4], is_superuser: false, deleted_at: null, username: 'm', email: 'm@x.test' })),
         create: jest.fn(async ({ data }: any) => ({ id: 50, ...data, role: ROLES[data.role_id] ?? null })),
         update: jest.fn(async ({ data }: any) => ({ id: 5, ...data, role: ROLES[data.role_id] ?? null })),
+        // Employee Code serial lookup (no codes issued yet)
+        findMany: jest.fn(async () => []),
       },
       employee: { upsert: jest.fn(), findUnique: jest.fn(async () => null) },
     };
@@ -60,19 +62,19 @@ describe('user_roles dual-write (Phase 1)', () => {
 
   describe('create', () => {
     it('writes role_id and the matching user_roles row in the same create call', async () => {
-      await service.create(superUser, { username: 'n', email: 'n@x.test', password: 'Secret@123', role: 3 });
+      await service.create(superUser, { username: 'n', email: 'n@x.test', password: 'Secret@123', joining_date: '2026-01-15', role: 3 });
       expect(prisma.user.create).toHaveBeenCalledTimes(1);
       expect(createData()).toMatchObject({ role_id: 3, user_roles: { create: [{ role_id: 3 }] } });
     });
 
     it('a user created without a role gets no user_roles row', async () => {
-      await service.create(superUser, { username: 'n', email: 'n@x.test', password: 'Secret@123' });
+      await service.create(superUser, { username: 'n', email: 'n@x.test', password: 'Secret@123', joining_date: '2026-01-15' });
       expect(createData().role_id).toBeNull();
       expect(createData().user_roles).toBeUndefined();
     });
 
     it('a refused role assignment creates nothing (no user, no user_roles)', async () => {
-      await expect(service.create(manager, { username: 'n', email: 'n@x.test', password: 'Secret@123', role: 2 })).rejects.toThrow(ForbiddenException);
+      await expect(service.create(manager, { username: 'n', email: 'n@x.test', password: 'Secret@123', joining_date: '2026-01-15', role: 2 })).rejects.toThrow(ForbiddenException);
       expect(prisma.user.create).not.toHaveBeenCalled();
     });
   });

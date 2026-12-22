@@ -212,18 +212,24 @@ describe('BackupsService: user_roles on FULL restore', () => {
       jest.spyOn(service as any, 'ensureExtractedCache').mockResolvedValue(writeDump(dump));
       const sql = jest.spyOn(service as any, 'runFullSqlRestore').mockResolvedValue(undefined);
       const reconcile = jest.spyOn(service as any, 'reconcileUserRolesAfterFullRestore');
+      // Employee Code column check (covered in backups.employee-code.spec.ts)
+      const codes = jest.spyOn(service as any, 'ensureEmployeeCodeColumnAfterFullRestore').mockResolvedValue({ column_added: false, backfilled_2026_codes: 0 });
       const media = jest.spyOn(service as any, 'restoreMediaFiles').mockResolvedValue(undefined);
-      return { sql, reconcile, media };
+      return { sql, reconcile, codes, media };
     };
 
     it('reconciles user_roles right after the SQL import and before media, and reports it (older dump)', async () => {
-      const { sql, reconcile, media } = arrange(OLD_DUMP);
+      const { sql, reconcile, codes, media } = arrange(OLD_DUMP);
       const result: any = await service.executeRestore(1, { id: 1, is_superuser: true }, dto);
 
       expect(sql).toHaveBeenCalledTimes(1);
       expect(reconcile).toHaveBeenCalledTimes(1);
       expect(sql.mock.invocationCallOrder[0]).toBeLessThan(reconcile.mock.invocationCallOrder[0]);
       expect(reconcile.mock.invocationCallOrder[0]).toBeLessThan(media.mock.invocationCallOrder[0]);
+      // The Employee Code column check runs after user_roles (its backfill reads user_roles) and before media
+      expect(reconcile.mock.invocationCallOrder[0]).toBeLessThan(codes.mock.invocationCallOrder[0]);
+      expect(codes.mock.invocationCallOrder[0]).toBeLessThan(media.mock.invocationCallOrder[0]);
+      expect(result.employee_code_restore).toBeUndefined();
       expect(result.user_roles_reconciliation).toMatchObject({ source: 'rebuilt_from_primary_role' });
       expect(statements[0]).toBe('DELETE FROM user_roles');
     });

@@ -86,7 +86,8 @@ describe('users API multi-role assignment (Phase 4)', () => {
     service = new UsersService(prisma);
   });
 
-  const newUser = (extra: Record<string, unknown>) => ({ username: 'n', email: 'n@x.test', password: 'Secret@123', ...extra });
+  // joining_date: required for staff since Employee Codes (GS-YY-NNN from the joining year)
+  const newUser = (extra: Record<string, unknown>) => ({ username: 'n', email: 'n@x.test', password: 'Secret@123', joining_date: '2026-01-15', ...extra });
   const createData = () => prisma.user.create.mock.calls[0][0].data;
   const updateData = () => prisma.user.update.mock.calls[0][0].data;
   const rejection = async (p: Promise<unknown>) => {
@@ -190,7 +191,8 @@ describe('users API multi-role assignment (Phase 4)', () => {
     });
 
     it('changing the roles of a linked CLIENT user to staff roles requires clearing the link', async () => {
-      current = target(7, [], { client_id: 12 });
+      // joining_date: becoming staff needs one (Employee Code)
+      current = target(7, [], { client_id: 12, joining_date: new Date('2026-01-15') });
       const r = await rejection(service.update(superUser, 5, { roles: [4] }));
       expect(r.body).toEqual({ client: 'Only a user whose only role is CLIENT can be linked to a client.' });
       expect((await rejection(service.update(superUser, 5, { role: 4 }))).type).toBe(BadRequestException);

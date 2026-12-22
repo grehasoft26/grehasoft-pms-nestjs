@@ -102,7 +102,7 @@ describe('Report idle basis: legacy / mixed / threshold (P1-c, option B)', () =>
     else process.env[IDLE_EFFECTIVE_DATE_ENV] = v;
   };
   const addUser = (id: number) =>
-    users.push({ id, name: `Employee ${id}`, username: `emp${id}`, email: `e${id}@example.com`, position: null, department: { id: 1, name: 'Ops' } });
+    users.push({ id, name: `Employee ${id}`, username: `emp${id}`, email: `e${id}@example.com`, employee_code: `GS-26-${String(id).padStart(3, '0')}`, role: { name: 'TEAM_MEMBER' }, position: null, department: { id: 1, name: 'Ops' } });
   const addSession = (data: Row): Row => {
     const row: Row = { ...SESSION_DEFAULTS, id: sessionId++, ...data };
     sessions.rows.push(row);

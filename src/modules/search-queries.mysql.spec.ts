@@ -60,7 +60,13 @@ const CASES: Case[] = [
     model: 'user',
     make: (p) => new UsersService(p),
     list: (s, q) => s.findAll(q),
-    filter: anyOf('name', 'username', 'email'),
+    // Employee Code is searched too, never on CLIENT users (their stored code is hidden)
+    filter: (term) => ({
+      OR: [
+        ...anyOf('name', 'username', 'email')(term).OR,
+        { employee_code: { contains: term }, OR: [{ role_id: null }, { role: { name: { not: 'CLIENT' } } }] },
+      ],
+    }),
   },
   {
     name: 'departments',

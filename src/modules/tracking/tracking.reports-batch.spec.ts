@@ -94,7 +94,7 @@ describe('P1: batched Live idle, Asia/Kolkata report days, read-only reports', (
 
   const at = (iso: string) => jest.setSystemTime(u(iso));
   const addUser = (id: number) => {
-    users.push({ id, name: `Employee ${id}`, username: `emp${id}`, email: `e${id}@example.com`, position: null, department: { id: 1, name: 'Ops' }, tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true } });
+    users.push({ id, name: `Employee ${id}`, username: `emp${id}`, email: `e${id}@example.com`, employee_code: `GS-26-${String(id).padStart(3, '0')}`, role: { name: 'TEAM_MEMBER' }, position: null, department: { id: 1, name: 'Ops' }, tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true } });
   };
   const addSession = (data: Row): Row => {
     const row: Row = { ...SESSION_DEFAULTS, id: sessionId++, ...data };
@@ -367,6 +367,31 @@ describe('P1: batched Live idle, Asia/Kolkata report days, read-only reports', (
       expect(lines[1]).toContain(`"${rows[0].idle_time}"`);
       expect(lines[1]).toContain(`"${rows[0].productive_time}"`);
       expect(r.headers['Content-Disposition']).toContain('daily_report_2026-11-12.csv');
+    });
+
+    it('reports use the stored Employee Code; no code (or a CLIENT) is null in the report and "-" in exports', async () => {
+      const rows: any[] = await service.getDailyReport({ date: '2026-11-12' });
+      expect(rows[0].employee_code).toBe('GS-26-001');
+
+      users[0].employee_code = 'GS-25-014'; // not derived from the id
+      expect(((await service.getDailyReport({ date: '2026-11-12' })) as any[])[0].employee_code).toBe('GS-25-014');
+
+      users[0].role = { name: 'CLIENT' };
+      expect(((await service.getDailyReport({ date: '2026-11-12' })) as any[])[0].employee_code).toBeNull();
+      users[0].role = { name: 'TEAM_MEMBER' };
+      users[0].employee_code = null;
+      expect(((await service.getDailyReport({ date: '2026-11-12' })) as any[])[0].employee_code).toBeNull();
+
+      const r = res();
+      await service.exportReport(r, { type: 'daily', format: 'csv', date: '2026-11-12' });
+      const line = String(r.body).trim().split('\n')[1];
+      expect(line.split(',')[1]).toBe('"-"');
+      expect(String(r.body)).not.toContain('null');
+      expect(String(r.body)).not.toContain('GS-26-');
+
+      const spy = jest.spyOn(service as any, 'generateReportPdf').mockImplementation(() => undefined);
+      await service.exportReport(res(), { type: 'daily', format: 'pdf', date: '2026-11-12' });
+      expect((spy.mock.calls[0] as any[])[4][0].employee_code).toBe('-');
     });
 
     it('PDF receives the same rows and the IST date range (default: today in IST)', async () => {
