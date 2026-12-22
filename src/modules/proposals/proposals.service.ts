@@ -4,6 +4,7 @@ import { PdfService } from '../../core/pdf.service';
 import { MailerService } from '../../core/mailer.service';
 import { formatUserResponse } from '../users/user.serializer';
 import { isClientUser } from '../../core/utils/role-access.util';
+import { resolveProposalTotals, touchesProposalTotals } from './proposal-items';
 
 @Injectable()
 export class ProposalsService {
@@ -157,13 +158,9 @@ export class ProposalsService {
     if (!lead) throw new BadRequestException({ lead: ['Invalid lead specified.'] });
 
     const itemsData = body.items || [];
-    let subtotal = 0;
-    for (const item of itemsData) {
-      subtotal += Number(item.cost || 0);
-    }
-
-    const discount = Number(body.discount || 0);
-    const amount = Number(body.amount !== undefined ? body.amount : subtotal - discount);
+    // Validated, server-calculated totals (item costs ≥ 0, 0 ≤ discount ≤ subtotal, amount = subtotal − discount);
+    // throws 400 before anything is written.
+    const { subtotal, discount, amount } = resolveProposalTotals({ ...body, items: itemsData });
 
     const created = await this.prisma.proposal.create({
       data: {
@@ -203,13 +200,20 @@ export class ProposalsService {
     const existing = await this.prisma.proposal.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Proposal not found');
 
+    // Validate items and totals before touching the proposal row, so a rejected request changes nothing.
+    // Totals are recalculated by the server whenever the request touches items, subtotal, discount or amount;
+    // whatever it does not send (items / discount) keeps the stored value.
+    const totals = touchesProposalTotals(body) ? resolveProposalTotals(body, existing) : null;
+
     const data: any = {};
     if (body.title !== undefined) data.title = body.title;
     if (body.description !== undefined) data.description = body.description;
     if (body.project_overview !== undefined) data.project_overview = body.project_overview;
-    if (body.subtotal !== undefined) data.subtotal = Number(body.subtotal);
-    if (body.discount !== undefined) data.discount = Number(body.discount);
-    if (body.amount !== undefined) data.amount = Number(body.amount);
+    if (totals) {
+      data.subtotal = totals.subtotal;
+      data.discount = totals.discount;
+      data.amount = totals.amount;
+    }
     if (body.status !== undefined) data.status = body.status;
     if (body.builder_config !== undefined) data.builder_config = body.builder_config;
 
