@@ -9,6 +9,10 @@ import { EXPENSE_PAYMENT_METHODS, prepareExpenseData } from '../expenses/expense
 import { CreateExpenseDto } from '../expenses/dto/create-expense.dto';
 import { getActiveRolePermissions, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
 
+/** Text for an HTML email part: & < > " ' escaped. */
+const escapeHtml = (value: unknown) =>
+  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+
 export class ReceiptSigning {
   static generateToken(paymentId: number, secret: string, expiresInSeconds: number = 172800): string {
     const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
@@ -657,15 +661,24 @@ export class InvoicePaymentsService {
 
     const text = `Dear ${clientName},\n\nThank you for your payment. Please find your payment receipt details below.\n\nReceipt No: ${receiptNumber}\nInvoice No: ${invoiceNumber}\nPayment Date: ${paymentDateFormatted}\nAmount Received: ₹${amountStr}\nPayment Mode: ${paymentModeStr}\n\nThank you for choosing GrehaSoft.\n\nRegards,\nGrehaSoft Smart IT Solutions`;
 
+    // Values in the HTML part are escaped (a client name such as "A & B <Ltd>" is shown as typed, never as markup)
+    const h = {
+      clientName: escapeHtml(clientName),
+      receiptNumber: escapeHtml(receiptNumber),
+      invoiceNumber: escapeHtml(invoiceNumber),
+      paymentDate: escapeHtml(paymentDateFormatted),
+      amount: escapeHtml(amountStr),
+      paymentMode: escapeHtml(paymentModeStr),
+    };
     const html = `<div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #333333;">
-  <p style="margin: 0 0 12px 0;">Dear ${clientName},</p>
+  <p style="margin: 0 0 12px 0;">Dear ${h.clientName},</p>
   <p style="margin: 0 0 12px 0;">Thank you for your payment. Please find your payment receipt details below.</p>
   <p style="margin: 0 0 12px 0; line-height: 1.6;">
-    <strong>Receipt No:</strong> ${receiptNumber}<br />
-    <strong>Invoice No:</strong> ${invoiceNumber}<br />
-    <strong>Payment Date:</strong> ${paymentDateFormatted}<br />
-    <strong>Amount Received:</strong> ₹${amountStr}<br />
-    <strong>Payment Mode:</strong> ${paymentModeStr}
+    <strong>Receipt No:</strong> ${h.receiptNumber}<br />
+    <strong>Invoice No:</strong> ${h.invoiceNumber}<br />
+    <strong>Payment Date:</strong> ${h.paymentDate}<br />
+    <strong>Amount Received:</strong> ₹${h.amount}<br />
+    <strong>Payment Mode:</strong> ${h.paymentMode}
   </p>
   <p style="margin: 0 0 12px 0;">Thank you for choosing GrehaSoft.</p>
   <p style="margin: 0;">Regards,<br />GrehaSoft Accounts</p>
