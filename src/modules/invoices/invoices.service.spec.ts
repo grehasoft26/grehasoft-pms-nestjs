@@ -827,8 +827,13 @@ describe('InvoicesService', () => {
         to: 'test@example.com',
         subject: 'Invoice GSI/2026-27/050 from Grehasoft',
         text: expect.stringContaining('Hello Test Client'),
+        html: expect.stringContaining('Hello Test Client,'),
         attachments: expect.any(Array),
       });
+      // The invoice PDF is still the first attachment, unchanged; the signature logo follows as an inline image
+      const { attachments } = mockMailerService.sendMail.mock.calls[0][0];
+      expect(attachments[0]).toEqual({ filename: 'invoice_GSI_2026-27_050.pdf', content: Buffer.from('PDF Content') });
+      expect(attachments.slice(1)).toEqual([expect.objectContaining({ cid: 'grehasoft-logo@grehasoft.com', contentDisposition: 'inline' })]);
       expect(result).toEqual({ message: 'Email sent' });
     });
 

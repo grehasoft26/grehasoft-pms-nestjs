@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../core/prisma.service';
@@ -6,6 +6,7 @@ import { PdfService } from '../../core/pdf.service';
 import { MailerService } from '../../core/mailer.service';
 import { getActiveRolePermissions, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
 import { LEGACY_ADVANCE_SELECT, countedLegacyAdvancePaise, legacyAdvanceWhere } from './legacy-advance';
+import { buildInvoiceEmail, invoiceEmailLogoAttachment, loadInvoiceEmailLogo } from './invoice-email';
 import {
   INITIAL_PAYMENT_NOTE,
   InvoiceMonthRange,
@@ -89,6 +90,8 @@ export class InvoiceSigning {
 
 @Injectable()
 export class InvoicesService {
+  private readonly logger = new Logger(InvoicesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly pdfService: PdfService,
@@ -736,15 +739,25 @@ export class InvoicesService {
     }
 
     const pdfBuffer = await this.pdfService.generateInvoicePdf(invoice);
+    // Signature logo as an inline (CID) image; without the file the email is sent without the logo
+    const logo = loadInvoiceEmailLogo();
+    if (!logo) this.logger.warn('Invoice email logo media/email/grehasoft-logo.png not found; sending without the logo.');
+    const { subject, text, html } = buildInvoiceEmail({
+      clientName: client.name,
+      invoiceNumber: invoice.invoice_number,
+      withLogo: !!logo,
+    });
     const mailSent = await this.mailerService.sendMail({
       to: client.email,
-      subject: `Invoice ${invoice.invoice_number} from Grehasoft`,
-      text: `Hello ${client.name || 'Client'},\n\nPlease find attached invoice ${invoice.invoice_number}.\n\nRegards,\nGrehasoft Smart IT Solutions`,
+      subject,
+      text,
+      html,
       attachments: [
         {
           filename: `invoice_${invoice.invoice_number.replace(/\//g, '_')}.pdf`,
           content: pdfBuffer,
         } as any,
+        ...(logo ? [invoiceEmailLogoAttachment(logo) as any] : []),
       ],
     });
 

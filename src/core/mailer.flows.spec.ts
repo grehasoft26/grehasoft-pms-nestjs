@@ -65,9 +65,15 @@ describe('invoice email', () => {
         from: SENDER,
         to: 'billing@acme.test',
         subject: 'Invoice GSI/2026-27/050 from Grehasoft',
-        attachments: [{ filename: 'invoice_GSI_2026-27_050.pdf', content: PDF }],
+        attachments: [
+          { filename: 'invoice_GSI_2026-27_050.pdf', content: PDF },
+          expect.objectContaining({ filename: 'grehasoft-logo.png', cid: 'grehasoft-logo@grehasoft.com', contentDisposition: 'inline' }),
+        ],
       }),
     ]);
+    // Both parts reach the transport
+    expect(sent()[0].text).toContain('Hello Acme,');
+    expect(sent()[0].html).toContain('Hello Acme,');
   });
 
   it('an SMTP failure is a 500 error (never "Email sent")', async () => {
