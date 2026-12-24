@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
 import { PdfService } from '../../core/pdf.service';
 import { MailerService } from '../../core/mailer.service';
@@ -364,7 +364,7 @@ export class ProposalsService {
     const isResend = proposal.status === 'sent';
 
     const pdfBuffer = await this.pdfService.generateProposalPdf(proposal);
-    await this.mailerService.sendMail({
+    const mailSent = await this.mailerService.sendMail({
       to: proposal.leadEmail,
       subject: `Business Proposal - ${proposal.title}`,
       text: `Hello ${proposal.leadName || 'Client'},\n\nPlease find attached our business proposal for ${proposal.title}.\n\nRegards,\nGrehasoft Smart IT Solutions`,
@@ -375,6 +375,11 @@ export class ProposalsService {
         } as any,
       ],
     });
+
+    // Marked as sent only once the mail server accepted the email; a failed send leaves the proposal unchanged
+    if (mailSent !== true) {
+      throw new InternalServerErrorException('Failed to send proposal email. Please check server email configuration.');
+    }
 
     await this.prisma.proposal.update({
       where: { id },
