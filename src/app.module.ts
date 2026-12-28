@@ -12,6 +12,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { ProposalsModule } from './modules/proposals/proposals.module';
+import { ProposalTemplatesModule } from './modules/proposal-templates/proposal-templates.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { InfrastructureModule } from './modules/infrastructure/infrastructure.module';
@@ -39,6 +40,7 @@ import { FinancialReportsModule } from './modules/financial-reports/financial-re
     TasksModule,
     CrmModule,
     ProposalsModule,
+    ProposalTemplatesModule,
     InvoicesModule,
     InvoiceTemplatesModule,
     SeoModule,

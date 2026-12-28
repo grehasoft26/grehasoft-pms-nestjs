@@ -21,6 +21,8 @@ import { TaskFilesController } from '../../modules/tasks/task-files.controller';
 import { TaskReviewsController } from '../../modules/tasks/task-reviews.controller';
 import { InfrastructureSummaryController } from '../../modules/infrastructure/infrastructure.controller';
 import { RemindersController, DashboardSummaryController } from '../../modules/reminders/reminders.controller';
+import { ProposalsController } from '../../modules/proposals/proposals.controller';
+import { ProposalTemplatesController } from '../../modules/proposal-templates/proposal-templates.controller';
 
 /**
  * Phase 2.2: route-level authorization matrix. Real controllers and the real PermissionsGuard;
@@ -48,6 +50,14 @@ const USERS: Record<string, any> = {
   // Mirrors seeded SEO_EXECUTIVE (VIEW_REMINDERS only) and SEO_MANAGER (both)
   remindersViewer: { id: 11, is_superuser: false, role: role('REMINDERS_VIEWER', ['VIEW_REMINDERS']) },
   remindersManager: { id: 12, is_superuser: false, role: role('REMINDERS_MANAGER', ['MANAGE_REMINDERS']) },
+  // Proposals: a read-only custom role, and seeded SALES_MANAGER / SALES_EXECUTIVE
+  proposalViewer: { id: 14, is_superuser: false, role: role('PROPOSAL_VIEWER', ['VIEW_PROPOSALS']) },
+  proposalManager: { id: 17, is_superuser: false, role: role('PROPOSAL_MANAGER', ['MANAGE_PROPOSALS']) },
+  salesManager: { id: 15, is_superuser: false, role: role('SALES_MANAGER', ['MANAGE_LEADS', 'MANAGE_PROPOSALS', 'VIEW_DASHBOARD']) },
+  salesExecutive: { id: 16, is_superuser: false, role: role('SALES_EXECUTIVE', ['MANAGE_LEADS', 'VIEW_DASHBOARD']) },
+  // Proposal templates: the dedicated permission alone, and ADMIN once a super admin grants it
+  templateManager: { id: 18, is_superuser: false, role: role('TEMPLATE_MANAGER', ['MANAGE_PROPOSAL_TEMPLATES']) },
+  adminWithTemplates: { id: 19, is_superuser: false, role: role('ADMIN', [...ADMIN_PERMS, 'MANAGE_PROPOSAL_TEMPLATES']) },
   // A role literally named CLIENT is only trusted while active
   deletedClient: { id: 10, is_superuser: false, client_id: 1, role: { ...role('CLIENT', ['VIEW_DASHBOARD']), deleted_at: new Date('2026-09-01') } },
 };
@@ -120,9 +130,20 @@ const CASES: Record<string, Case[]> = {
     ['get', '/api/v1/leads', ['super', 'leadsViewer'], ['client', 'member']],
     ['get', '/api/v1/leads/1', ['super', 'leadsViewer'], ['client', 'member']],
     ['post', '/api/v1/leads/1/convert_to_project', ['admin'], ['client', 'leadsViewer']],
+    // Proposal creation's lead picker: VIEW_LEADS or MANAGE_PROPOSALS; still closed to CLIENT and other staff
+    ['get', '/api/v1/leads/proposal-options', ['super', 'leadsViewer', 'proposalManager', 'admin', 'salesManager'], ['client', 'deletedClient', 'member', 'proposalViewer', 'salesExecutive', 'billing']],
     ['get', '/api/v1/financial/dashboard', ['finance'], ['client', 'member']],
     ['get', '/api/v1/financial/reports/income-expense', ['finance'], ['client']],
     ['get', '/api/v1/seo-reports', ['super', 'client'], ['member']],
+  ],
+  // MANAGE_PROPOSALS opens only the picker above: full lead records and every lead write keep their permissions
+  'MANAGE_PROPOSALS alone grants no other lead access': [
+    ['get', '/api/v1/leads', ['leadsViewer'], ['proposalManager', 'admin', 'salesManager', 'proposalViewer']],
+    ['get', '/api/v1/leads/1', ['leadsViewer'], ['proposalManager', 'admin', 'salesManager', 'proposalViewer']],
+    ['post', '/api/v1/leads', ['admin', 'salesExecutive'], ['proposalManager', 'leadsViewer', 'proposalViewer', 'client']],
+    ['patch', '/api/v1/leads/1', ['admin', 'salesExecutive'], ['proposalManager', 'leadsViewer', 'proposalViewer', 'client']],
+    ['delete', '/api/v1/leads/1', ['admin', 'salesExecutive'], ['proposalManager', 'leadsViewer', 'proposalViewer', 'client']],
+    ['post', '/api/v1/leads/1/convert_to_project', ['salesExecutive'], ['proposalManager', 'proposalViewer']],
   ],
   'infrastructure writes require MANAGE_INFRASTRUCTURE': [
     ['get', '/api/v1/infrastructure/domains', ['member', 'ops'], []],
@@ -194,6 +215,59 @@ const CASES: Record<string, Case[]> = {
     ['patch', '/api/v1/invoice-services/1', ['invoiceManager', 'admin'], ['billing', 'leadsViewer', 'settings', 'member', 'client']],
     ['delete', '/api/v1/invoice-services/1', ['invoiceManager', 'admin'], ['billing', 'leadsViewer', 'settings', 'member', 'client']],
   ],
+  // Proposal Builder Phase 0: reads need VIEW_PROPOSALS, MANAGE_PROPOSALS or (legacy) VIEW_LEADS; writes,
+  // live preview, send and convert need MANAGE_PROPOSALS or (legacy) VIEW_LEADS. CLIENT reaches the list,
+  // details and GET PDF only (the service hides other clients' proposals and drafts).
+  'proposals: reads need a proposal permission, writes need MANAGE_PROPOSALS (or legacy VIEW_LEADS)': [
+    ['get', '/api/v1/proposals', ['super', 'admin', 'salesManager', 'proposalViewer', 'leadsViewer', 'client'], ['member', 'salesExecutive', 'billing', 'deletedClient']],
+    ['get', '/api/v1/proposals/1', ['admin', 'salesManager', 'proposalViewer', 'leadsViewer', 'client'], ['member', 'salesExecutive', 'deletedClient']],
+    ['get', '/api/v1/proposals/1/download_pdf', ['admin', 'salesManager', 'proposalViewer', 'leadsViewer', 'client'], ['member', 'salesExecutive']],
+    ['post', '/api/v1/proposals/1/download_pdf', ['admin', 'proposalViewer', 'leadsViewer'], ['client', 'member', 'salesExecutive']],
+    ['post', '/api/v1/proposals/preview_pdf', ['super', 'admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+    ['post', '/api/v1/proposals', ['super', 'admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+    ['put', '/api/v1/proposals/1', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+    ['patch', '/api/v1/proposals/1', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+    ['delete', '/api/v1/proposals/1', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+    ['post', '/api/v1/proposals/1/send', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+    ['post', '/api/v1/proposals/1/convert', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+  ],
+  // Template management needs MANAGE_PROPOSAL_TEMPLATES: MANAGE_PROPOSALS (seeded ADMIN, SALES_MANAGER) is not enough
+  'proposal template management requires MANAGE_PROPOSAL_TEMPLATES': [
+    ...([
+      ['get', '/api/v1/proposal-templates'],
+      ['get', '/api/v1/proposal-templates?status=archived'],
+      ['post', '/api/v1/proposal-templates'],
+      ['get', '/api/v1/proposal-templates/1'],
+      ['patch', '/api/v1/proposal-templates/1'],
+      ['delete', '/api/v1/proposal-templates/1'],
+      ['put', '/api/v1/proposal-templates/1/draft'],
+      ['delete', '/api/v1/proposal-templates/1/draft?revision=0'],
+      ['post', '/api/v1/proposal-templates/1/publish'],
+      ['post', '/api/v1/proposal-templates/1/activate'],
+      ['post', '/api/v1/proposal-templates/1/deactivate'],
+      ['post', '/api/v1/proposal-templates/1/archive'],
+      ['post', '/api/v1/proposal-templates/1/restore'],
+      ['post', '/api/v1/proposal-templates/1/duplicate'],
+      ['get', '/api/v1/proposal-templates/1/versions'],
+      ['get', '/api/v1/proposal-templates/1/versions/2'],
+      ['post', '/api/v1/proposal-templates/1/versions/2/restore'],
+      // Phase 3: starter blueprints and the read-only preview PDF
+      ['get', '/api/v1/proposal-templates/starters'],
+      ['post', '/api/v1/proposal-templates/1/preview_pdf'],
+    ] as const).map(
+      ([method, path]): Case => [
+        method,
+        path,
+        ['super', 'templateManager', 'adminWithTemplates'],
+        ['admin', 'salesManager', 'proposalManager', 'leadsViewer', 'proposalViewer', 'salesExecutive', 'member', 'settings', 'invoiceManager', 'client', 'deletedClient'],
+      ],
+    ),
+  ],
+  // Active template options: proposal writers (and template managers); metadata only
+  'proposal template options are for proposal writers': [
+    ['get', '/api/v1/proposal-templates/options', ['super', 'admin', 'salesManager', 'proposalManager', 'leadsViewer', 'templateManager'], ['proposalViewer', 'salesExecutive', 'member', 'client', 'deletedClient', 'billing']],
+    ['get', '/api/v1/proposal-templates/for-service?service=SEO', ['super', 'admin', 'salesManager', 'proposalManager', 'leadsViewer', 'templateManager'], ['proposalViewer', 'salesExecutive', 'member', 'client', 'deletedClient']],
+  ],
   // Reminders are personal (scoped to the caller in the service); every route needs
   // VIEW_REMINDERS or MANAGE_REMINDERS, like the Reminders page and menu
   'reminders require VIEW_REMINDERS or MANAGE_REMINDERS': [
@@ -249,7 +323,8 @@ describe('RBAC route matrix (HTTP, Phase 2.2)', () => {
         ServersController, DomainsController, CredentialsController, InvoicesController, InvoicePaymentsController,
         TrackingController, TrackingProfilesController, ReportsController, FinancialReportsController, SeoReportsController,
         ClientPortalController, MilestonesController, TaskFilesController, TaskReviewsController, InfrastructureSummaryController,
-        RemindersController, DashboardSummaryController, InvoiceTemplatesController,
+        RemindersController, DashboardSummaryController, InvoiceTemplatesController, ProposalsController,
+        ProposalTemplatesController,
       ],
     })
       .useMocker(() => autoMock())

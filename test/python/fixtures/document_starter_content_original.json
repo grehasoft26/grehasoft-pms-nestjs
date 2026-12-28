@@ -1,0 +1,1508 @@
+{
+ "aura-website-development": {
+  "style": {
+   "template": "corporate",
+   "typography": {
+    "fontFamily": "Poppins"
+   }
+  },
+  "cover": {
+   "place": "Kochi",
+   "design": {
+    "title": "Website Development Proposal",
+    "title_color": "#040448",
+    "title_underline": false,
+    "label_color": "#040448",
+    "label_underline": false,
+    "prepared_for": [
+     {
+      "text": "<b>{{client_company}}</b>",
+      "size": "large",
+      "color": "#18B428"
+     }
+    ],
+    "prepared_by": [
+     {
+      "text": "<b>GREHASOFT,</b>",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "<b>VISMAYA BUILDING, INFOPARK PAHSE 1,</b>",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "<b>KAKKANADU, KOCHI, KERALA.</b>",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "<b>Website:</b> www.grehasoft.com",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "<b>Email:</b> grehasoft@gmail.com, info@grehasoft.com",
+      "size": "medium",
+      "color": "#0450F4"
+     }
+    ],
+    "date_format": "DD-MM-YYYY",
+    "date_color": "#0450F4"
+   }
+  },
+  "sections": [
+   "cover",
+   "b_cover_letter",
+   "b_project_overview",
+   "b_scope_of_work",
+   "b_estimated_cost",
+   "b_additional_charges",
+   "b_estimated_timeline",
+   "b_maintenance_cost",
+   "b_terms"
+  ],
+  "blocks": {
+   "b_cover_letter": {
+    "type": "RICH_TEXT",
+    "title": "Cover Letter",
+    "page_break_before": true,
+    "hide_title": true,
+    "data": {
+     "html": "<p>Dear Sir,</p><p>Thank you for considering GrehaSoft for your website development needs. As discussed, we have reviewed the reference website and are pleased to submit a proposal for your consideration:</p><p>At GrehaSoft, we understand the challenges of finding the right partner for branding, website development, and software solutions. Our top priority is client satisfaction, and we assure you that our team will deliver the best solutions using the latest technologies.</p><p>We also commit to providing dedicated support during our office hours, ensuring that all your queries are addressed promptly.</p><p>Thank you for considering us as your partner. We look forward to the opportunity to collaborate with you.</p><p>Best regards,</p><p><b>Raji T. Skariah</b><br/>Grehasoft<br/>+91 89215 40 183|+91 98950 72 145<br/>info@grehasoft.com | grehasoft@gmail.com</p>",
+     "format": "structured"
+    }
+   },
+   "b_project_overview": {
+    "type": "RICH_TEXT",
+    "title": "Project Overview:",
+    "page_break_before": true,
+    "title_level": 1,
+    "title_color": "#0450F4",
+    "title_underline": true,
+    "data": {
+     "html": "<p>To develop a user-friendly, professional, and SEO-optimized website that enhances the client's online presence, improves visibility, and facilitates efficient product and order management.</p><p>We propose to design and develop a <b>modern, professional, and high-converting WordPress website</b> for <i>S & G Therapeutic Mobile Massage</i>, focused on:</p><ul><li>Generating <b>booking enquiries</b></li><li>Building <b>trust and credibility</b></li><li>Showcasing services clearly</li><li>Supporting <b>insurance-based clients (Canada)</b></li></ul>",
+     "format": "structured"
+    }
+   },
+   "b_scope_of_work": {
+    "type": "RICH_TEXT",
+    "title": "Scope of Work",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#0450F4",
+    "title_underline": true,
+    "data": {
+     "html": "<h3>Website Features</h3><ol><li><b>Device Independence:</b>Fully Responsive design to ensure seamless performance on desktops, tablets, and mobile devices.</li><li><b>SEO friendliness:</b> Incorporate SEO-friendly URLs, images, and design for improved search engine rankings.</li><li><b>Social Media Integration:</b> Links and social sharing buttons for easy promotion of products on social media platforms</li></ol><h3>1. Proposed Website Structure & Pages</h3><p><b>1. Home</b></p><ul><li>Introduction to Aura Uniforms</li><li>Highlight key products and services</li><li>Corporate, safety, medical, hotel and other uniforms</li><li>T-shirt printing & embroidery highlights</li><li>Industries served</li><li>Why Choose Us</li><li>Featured products</li><li>WhatsApp & Email enquiry CTA</li></ul><p><b>2. About Us</b></p><ul><li>Company introduction</li><li>Our experience and expertise</li><li>Quality & customization</li><li>Mission and vision</li><li>Why choose Aura Uniforms</li></ul><p><b>3. Products</b></p><p>Main product category page with links to individual product pages:</p><ol><li>Safety Uniforms (Safety jackets, coverall, safety shoes, Helmet)</li><li>Corporate Uniforms (Corporate/Executive Uniforms, Executive Shoes)</li><li>Medical Uniforms (Scrub suit / Nurse Uniform, Doctor Coat, Reception Uniform)</li><li>Hotel/Hospitality Uniforms (Housekeeping, Front office, Chef Coat, Restaurant Uniform, Cafeteria Uniform)</li><li>Salon/Spa Uniforms</li><li>Security Uniforms</li><li>Uniform Materials – all types</li><li>School/nursery/university uniforms</li><li>Summer camp / Winter kits</li></ol><p>Each product page will include:</p><ul><li>Product overview</li><li>Features / options</li><li>Customization details</li><li><b>WhatsApp Enquiry</b></li><li><b>Email Enquiry</b></li></ul><p><b>4. Services</b></p><p>Main Services page with links to individual services pages with WhatsApp and Email Enquiry:</p><ul><li>T-Shirt Printing</li><li>Embroidery</li><li>Custom Uniforms</li><li>Promotional and Branding Solutions</li></ul><p><b>6. Industries We Serve</b></p><ul><li>Corporate & Offices</li><li>Construction & Industrial</li><li>Healthcare</li><li>Hotels & Hospitality</li><li>Restaurants</li><li>Salons & Spas</li><li>Security Companies</li><li>Schools & Institutions</li><li>Sports & Events</li></ul><p><b>7. Contact Us</b></p><ul><li>Company contact details</li><li>Sharjah location</li><li>Email</li><li>WhatsApp</li><li>Google Map</li><li>Enquiry form</li><li><b>Send Enquiry / WhatsApp Us</b></li></ul><p><b>8. Privacy Policy</b></p><ul><li>Website privacy information</li><li>Enquiry form data usage</li><li>Contact information handling</li></ul>",
+     "format": "structured",
+     "heading_color": "#006CC0",
+     "heading_underline": true
+    }
+   },
+   "b_estimated_cost": {
+    "type": "PRICING_TABLE",
+    "title": "2. Estimated Cost",
+    "page_break_before": false,
+    "title_level": 3,
+    "title_color": "#006CC0",
+    "title_underline": true,
+    "data": {
+     "show_line_detail": false,
+     "show_tax_column": false,
+     "labels": {
+      "service": "Service",
+      "description": "Description",
+      "cost": "Cost (INR)",
+      "subtotal": "Total Estimated Cost",
+      "grand_total": "Grand Total"
+     },
+     "hide_zero_discount": true,
+     "currency": "₹",
+     "amount_format": "plain",
+     "table_style": "document",
+     "span_empty_description": true
+    }
+   },
+   "b_additional_charges": {
+    "type": "TABLE",
+    "title": "Additional Charges",
+    "page_break_before": false,
+    "title_level": 3,
+    "title_color": "#006CC0",
+    "title_underline": true,
+    "data": {
+     "columns": [
+      {
+       "label": "Item",
+       "width": 20
+      },
+      {
+       "label": "Description",
+       "width": 22
+      },
+      {
+       "label": "Cost (INR)",
+       "width": 58
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "<b>Domain & Hosting</b>",
+        "Purchase and setup of domain and hosting",
+        "<ul><li>The client may choose to independently purchase the domain name and share the relevant login credentials with us for website configuration and deployment.</li><li>Alternatively, Grehasoft can facilitate the domain registration on the client’s behalf. The hosting/server space will be provided through our reseller hosting infrastructure, where the website will be securely hosted, maintained, and managed.</li><li>The combined estimated cost for domain registration and hosting services starts at ₹5,000 per year. The pricing may vary slightly based on your specific website requirements.</li></ul>"
+       ]
+      },
+      {
+       "cells": [
+        "<b>SSL Certificate</b>",
+        "Secure Sockets Layer (SSL) installation for security",
+        "If integrating a free SSL certificate, no additional cost is required. However, if the client prefers a paid SSL certificate for enhanced security, they will need to purchase it at their own expense."
+       ]
+      }
+     ],
+     "header_style": "bold",
+     "border": "pink"
+    }
+   },
+   "b_estimated_timeline": {
+    "type": "RICH_TEXT",
+    "title": "3. Estimated Timeline",
+    "page_break_before": false,
+    "title_level": 3,
+    "title_color": "#006CC0",
+    "title_underline": true,
+    "data": {
+     "html": "<ul><li><b>Website Design & Development: 2 - 3 weeks</b></li><li><b>Testing & Final Review: 1 week</b></li><li><b>Deployment & Launch: Upon final approval</b></li></ul>",
+     "format": "structured"
+    }
+   },
+   "b_maintenance_cost": {
+    "type": "RICH_TEXT",
+    "title": "4. Maintenance Cost:",
+    "page_break_before": false,
+    "title_level": 3,
+    "title_color": "#006CC0",
+    "title_underline": true,
+    "subtitle": "(* If required by the client only applicable)",
+    "data": {
+     "html": "<p>Maintenance Service includes Security updates, Plugin and theme updates, Content updates, Backup and disaster recovery, User management, etc.</p><p><b>If opting for yearly advance payment - ₹ 25,000</b><br/><b>If opting Quarterly advance payment – ₹ 7,000</b><br/><b>If opting Monthly payment – ₹ 3,000</b></p><p>* If the client does not opt for any maintenance plan, and if any maintenance requirements come, it will be charged as per the functionality or based on the time required to do the work. (Rs. 500/hr.)</p>",
+     "format": "structured"
+    }
+   },
+   "b_terms": {
+    "type": "TERMS_LIST",
+    "title": "TERMS AND CONDITIONS:",
+    "page_break_before": false,
+    "title_level": 2,
+    "title_color": "#FF0000",
+    "title_underline": true,
+    "data": {
+     "format": "structured",
+     "numbered": true,
+     "clauses": [
+      {
+       "title": "Payment Terms:",
+       "body": "<ul><li><b><i>An upfront payment of 50% of the total website development cost is required upon acceptance of this proposal and prior to the commencement of work. Payment of the advance will be deemed as acceptance of the proposal and its terms.</i></b></li><li>The remaining 50% is to be paid after delivering the work or after making the website live.</li><li>If payment is not made within 15 days after the due date or after the final invoice has been issued, <b>Grehasoft</b> reserves the right to withhold delivery of the agreed-upon work.</li></ul>"
+      },
+      {
+       "title": "Project Scope & Costs:",
+       "body": "<ul><li>The above costs are based on the current requirements provided by the client and may vary if the requirements or scope change.</li><li>New requirements or any additional features or functionalities not listed in this scope will be charged separately.</li><li>If any purchases are required for the development (such as website domain name, server, theme, images, etc.), they will incur additional charges.</li></ul>"
+      },
+      {
+       "title": "Scope Limitation",
+       "body": "<p>This package includes:</p><ul><li>Information website only</li><li>No custom systems (tracking, booking, dashboards)</li></ul><p>Any additional features will be <b>Quoted separately</b></p>"
+      },
+      {
+       "title": "Design & Banner Images Policy",
+       "body": "<ul><li>The project includes standard design using royalty-free or AI-generated images.</li><li>A maximum of:<ul><li>One Banner Image Variations (Homepage)</li><li>2 Section Image Changes (Other Pages)</li></ul></li></ul>"
+      },
+      {
+       "title": "Client-Provided Images",
+       "body": "<ul><li>If the client is not satisfied with provided images, they must:<ul><li>Provide their own images/logos/content in proper format</li><li>Ensure they have rights to use those images</li></ul></li><li>The developer is not responsible for sourcing premium/licensed images</li></ul>"
+      },
+      {
+       "title": "Design",
+       "body": "<ul><li>Number of initial design will be 1 under this proposal</li><li>Number of modifications/rework for initial design: 2 times (beyond that, the modification will be chargeable)</li></ul>"
+      },
+      {
+       "title": "Client Responsibilities:",
+       "body": "<ul><li>All relevant information or data for the website design & development should be supplied by the Client.</li><li>Content creation costs assume the client provides basic information; extensive content development may increase costs.</li><li>The company/brand logo should be provided in clear <b>.jpg / .png / .pdf</b> format.</li><li>If no logo is available and the client requests a logo design, additional charges will apply.</li></ul>"
+      },
+      {
+       "title": "E-Commerce Website Requirements:",
+       "body": "<ul><li>For e-commerce websites, the Client must provide the list of products to be added, including details and images of categories, subcategories, products, prices, etc.</li><li>Grehasoft will add all products or one product in each category/subcategory based on the amount paid and the Client’s requirements.</li><li>The remaining products can be added by the Client, for which Grehasoft will provide necessary instructions and guidelines.</li><li>If the Client wants Grehasoft to add more than the standard number of products, an additional charge of INR 75 per product will apply.</li><li>For payment integration, Grehasoft can assist in registering for a payment gateway, but the Client must provide the required credentials or APIs.</li></ul>"
+      },
+      {
+       "title": "If any third-party tools or integrations are required:",
+       "body": "<ul><li>Third-party integrations (e.g., CRM, marketing tools) may incur additional subscription costs not included in the quotation.</li><li>For SSL certificates, integration of free SSL comes at no extra cost; however, paid SSL certificates must be purchased by the client.</li></ul>"
+      },
+      {
+       "title": "Multimedia & Content Embeds:",
+       "body": "<ul><li>For adding videos to the website, the Client must provide the YouTube URL(s) to be embedded.</li><li>The Client may either share existing URLs or upload videos to their own YouTube channel.</li></ul>"
+      },
+      {
+       "title": "Legal & Copyright Compliance:",
+       "body": "<ul><li>We shall not be responsible for any data or non-licensed image usage on the website.</li><li>All images must be copyrighted either by the Client or sourced from licensed stock photography sites.</li><li>Any harm, threat, or other negative circumstances affecting users of the product/service is the sole responsibility of the Client/Company and not Grehasoft.</li></ul>"
+      },
+      {
+       "title": "Project Timeline and Communication:",
+       "body": "<ul><li>The execution of deliverables will be impacted by the time the Client takes to approve or provide feedback on submitted work.</li></ul>"
+      },
+      {
+       "title": "Portfolio Rights:",
+       "body": "<ul><li>Grehasoft may mention the Company name in their client list, portfolio, case studies, and PR activities. No confidential data will be shared.</li></ul>"
+      },
+      {
+       "title": "Proposal Validity:",
+       "body": "<ul><li>This proposal is valid for a period of <b>three (3) months</b> from the date of submission.</li></ul>"
+      },
+      {
+       "title": "Support & Availability:",
+       "body": "<p>Support will be available via Phone, WhatsApp, Botim, Email, Messenger, etc., on all working days between <b>9:00 AM to 6:00 PM IST</b>.</p>"
+      }
+     ],
+     "closing": {
+      "heading": "WISHING YOU A GREAT DAY!!",
+      "signatory_html": "<p><b>RAJI T SKARIAH</b><br/><b>+91 89215 40 183|+91 98950 72 145</b><br/><b>info@grehasoft.com | grehasoft@gmail.com</b></p>",
+      "show_date": true
+     }
+    }
+   }
+  },
+  "pricing_defaults": {
+   "currency": "INR",
+   "items": [
+    {
+     "service": "Website Theme Integration",
+     "description": "Setting up and customizing theme for responsiveness and performance",
+     "qty": 1,
+     "rate": 5000
+    },
+    {
+     "service": "Home page",
+     "description": "Custom design of the home page with banners, Section highlights, and a clean UI.",
+     "qty": 1,
+     "rate": 5000
+    },
+    {
+     "service": "Sub Pages",
+     "description": "About us, Services, Products, Industry We Serve, Contact Us\n1250 x 5",
+     "qty": 5,
+     "rate": 1250
+    },
+    {
+     "service": "Services Page",
+     "description": "Detailed pages Tshirt Printing, Embroidary, Custom Uniforms, Promotional and Branding Solutions with WhatsApp Enquiry and Email Enquiry\n1500x4)",
+     "qty": 4,
+     "rate": 1500
+    },
+    {
+     "service": "Product Pages (14 pages)",
+     "description": "Detailed product pages with WhatsApp Enquiry and Email Enquiry (9x1500)",
+     "qty": 9,
+     "rate": 1500
+    },
+    {
+     "service": "Legal Page",
+     "description": "Privacy Policy",
+     "qty": 1,
+     "rate": 1000
+    },
+    {
+     "service": "Contact Forms, Enquiry Form Integration & WhatsApp Chat Integration",
+     "description": "",
+     "qty": 1,
+     "rate": 1000
+    }
+   ],
+   "discount": 0,
+   "fill_selected_services": false
+  }
+ },
+ "ksfe-meta-ads": {
+  "style": {
+   "template": "corporate",
+   "typography": {
+    "fontFamily": "Poppins"
+   }
+  },
+  "cover": {
+   "place": "Kochi",
+   "design": {
+    "title": "Facebook & Instagram\nLead Generation Proposal",
+    "title_color": "#00AC50",
+    "title_underline": true,
+    "label_color": "#404040",
+    "label_underline": true,
+    "prepared_for": [
+     {
+      "text": "<b>{{client_company}}</b>",
+      "size": "large",
+      "color": "#001C5C"
+     },
+     {
+      "text": "REGIONAL OFFICE, KAKKAANAD.",
+      "size": "large",
+      "color": "#001C5C"
+     }
+    ],
+    "prepared_by": [
+     {
+      "text": "<b>GREHASOFT,</b>",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "<b>VISMAYA BUILDING, INFOPARK PAHSE 1,</b>",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "<b>KAKKANADU, KOCHI, KERALA.</b>",
+      "size": "medium",
+      "color": "#0450F4"
+     },
+     {
+      "text": "Website: www.grehasoft.com",
+      "size": "small",
+      "color": "#00AC50"
+     },
+     {
+      "text": "Email: grehasoft@gmail.com, info@grehasoft.com",
+      "size": "small",
+      "color": "#00AC50"
+     }
+    ],
+    "date_format": "DD-MM-YYYY",
+    "date_color": "#0450F4"
+   }
+  },
+  "sections": [
+   "cover",
+   "b_cover_letter",
+   "b_objective",
+   "b_campaign_strategy",
+   "b_advertisement_platforms",
+   "b_scope_of_services",
+   "b_lead_management",
+   "b_access_requirements",
+   "b_advertising_budget",
+   "b_estimated_cost",
+   "b_creative_rates",
+   "b_meta_budget",
+   "b_campaign_charges",
+   "b_charge_examples",
+   "b_monthly_illustration",
+   "b_closing_note",
+   "b_terms"
+  ],
+  "blocks": {
+   "b_cover_letter": {
+    "type": "RICH_TEXT",
+    "title": "Cover Letter",
+    "page_break_before": true,
+    "hide_title": true,
+    "data": {
+     "html": "<p>Dear Sir,</p><p>With reference to our recent discussions regarding Facebook and Instagram Lead Generation Campaigns for KSFE Regional Office, Ernakulam, we are pleased to submit the following proposal for your kind consideration.</p><p>At Grehasoft, we are committed to providing professional digital marketing services focused on generating quality enquiries through strategic online advertising. Based on the requirements discussed, we have proposed a centralized Meta Ads campaign approach to support lead generation efforts across all branches under KSFE Regional Office, Ernakulam.</p><p>While lead generation results may vary depending on market conditions and other factors, we assure you of our sincere efforts in planning, executing, monitoring, and optimizing the campaigns using industry best practices and the latest digital advertising techniques.</p><p>We look forward to the opportunity to work with KSFE and contribute to the success of your lead generation initiatives.</p><p>Thanking you,</p><p>Yours faithfully,</p><p><b>Raji T. Skariah</b><br/>Grehasoft<br/>91 98954 80 145 | +91 89215 40 183<br/>info@grehasoft.com | grehasoft@gmail.com</p>",
+     "format": "structured"
+    }
+   },
+   "b_objective": {
+    "type": "RICH_TEXT",
+    "title": "Objective",
+    "page_break_before": true,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>To generate enquiries for KSFE Chitty Schemes through Facebook and Instagram advertisements covering all 42 branches under KSFE Regional Office Ernakulam.</p>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_campaign_strategy": {
+    "type": "RICH_TEXT",
+    "title": "Campaign Strategy",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>A centralized Facebook and Instagram Lead Generation Campaign will be implemented through the KSFE Regional Office Ernakulam Facebook and Instagram accounts.</p><p>Interested customers will be able to submit their details through Meta Lead Forms and select their preferred branch.</p><h3>Lead Form Details</h3><p><i>The lead form may collect:</i></p><ul><li><b>Name</b></li><li><b>Mobile Number</b></li><li><b>Preferred Branch</b></li></ul><p><i>Additional fields may be included based on KSFE requirements.</i></p>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_advertisement_platforms": {
+    "type": "RICH_TEXT",
+    "title": "Advertisement Platforms",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>Advertisements will be displayed across:</p><ul><li>Facebook Feed</li><li>Facebook Reels</li><li>Facebook Stories</li><li>Instagram Feed</li><li>Instagram Reels</li><li>Instagram Stories</li></ul>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_scope_of_services": {
+    "type": "RICH_TEXT",
+    "title": "Scope of Services",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>Grehasoft will provide:</p><ul><li>Campaign setup and configuration</li><li>Facebook and Instagram lead generation advertisements</li><li>Lead form creation and management</li><li>Creative preparation (Poster or Reel Video using AI)</li><li>Advertisement monitoring and optimization</li><li>Comment monitoring on campaign posts</li><li>Monthly campaign performance report</li></ul>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_lead_management": {
+    "type": "RICH_TEXT",
+    "title": "Lead Management",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>Leads generated through Meta Lead Forms will be available through Meta's lead management system.</p><p>CRM integration, branch allocation, lead routing, follow-up process, workflow automation, and customer conversion activities shall be handled by KSFE through its existing systems.</p>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_access_requirements": {
+    "type": "RICH_TEXT",
+    "title": "Access Requirements",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>KSFE shall provide the required access to:</p><ul><li>Facebook Page</li><li>Instagram Account</li><li>Meta Advertising Account</li></ul><p><i>Ownership of all digital assets shall remain with KSFE.</i></p>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_advertising_budget": {
+    "type": "RICH_TEXT",
+    "title": "Advertising Budget",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<p>Advertising expenditure shall be paid directly by KSFE to Meta Platforms through KSFE's advertising account.</p>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_estimated_cost": {
+    "type": "RICH_TEXT",
+    "title": "Estimated Cost",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "title_underline": true,
+    "data": {
+     "html": "<h3>Creative Development</h3>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_creative_rates": {
+    "type": "TABLE",
+    "title": "Creative Development rates",
+    "page_break_before": false,
+    "hide_title": true,
+    "data": {
+     "columns": [
+      {
+       "label": "Service",
+       "width": 50
+      },
+      {
+       "label": "Cost",
+       "width": 50
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "Static Advertisement Poster",
+        "<b>₹ 300 per creative</b>"
+       ]
+      },
+      {
+       "cells": [
+        "AI Video / Reel Advertisement",
+        "<b>₹ 300 per creative</b>"
+       ]
+      }
+     ],
+     "header_style": "plain",
+     "header_align": "center",
+     "border": "double"
+    }
+   },
+   "b_meta_budget": {
+    "type": "RICH_TEXT",
+    "title": "Meta Advertising Budget",
+    "page_break_before": false,
+    "hide_title": true,
+    "data": {
+     "html": "<p><b>Note:</b> <i>Minor revisions are included. Extensive revisions or repeated changes beyond three correction rounds may incur additional charges.</i></p><h3>Meta Advertising Budget</h3><p>Advertising budget shall be paid directly by KSFE to Meta Platforms through KSFE's advertising account.</p><p>Recommended Minimum Advertising Budget:  <b>₹ 1,800 per week</b></p><p>Monthly Advertisement Budget: ₹1,800 × 4 weeks = ₹7,200 per month</p><p>(* <i>Actual advertising budget may be increased based on campaign requirements and lead generation targets.</i>)</p><h3>Campaign Management Charges</h3>",
+     "format": "structured",
+     "heading_color": "#001C5C"
+    }
+   },
+   "b_campaign_charges": {
+    "type": "TABLE",
+    "title": "Campaign Management Charges",
+    "page_break_before": false,
+    "hide_title": true,
+    "data": {
+     "columns": [
+      {
+       "label": "Service",
+       "width": 45
+      },
+      {
+       "label": "Charges",
+       "width": 55
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "Meta Ads Campaign Setup & Management",
+        "<b>₹ 1,500 or 20% of actual advertising spend, whichever is higher</b>"
+       ]
+      },
+      {
+       "cells": [
+        "Campaign Monitoring & Optimization",
+        "<b>₹ 500 per week</b>"
+       ]
+      }
+     ],
+     "header_style": "plain",
+     "header_align": "center",
+     "border": "double"
+    }
+   },
+   "b_charge_examples": {
+    "type": "TABLE",
+    "title": "Examples of ₹ 1,500 or  20% of actual advertising spend, whichever is higher",
+    "page_break_before": false,
+    "title_level": 3,
+    "title_color": "#7030A0",
+    "data": {
+     "columns": [
+      {
+       "label": "Monthly Ad Spend",
+       "align": "right"
+      },
+      {
+       "label": "Campaign Fee (20%)",
+       "align": "right"
+      },
+      {
+       "label": "Applicable Charge",
+       "align": "right"
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "₹ 7,200",
+        "₹ 1,440",
+        "₹ 1,500"
+       ]
+      },
+      {
+       "cells": [
+        "₹ 10,000",
+        "₹ 2,000",
+        "₹ 2,000"
+       ]
+      },
+      {
+       "cells": [
+        "₹ 25,000",
+        "₹ 5,000",
+        "₹ 5,000"
+       ]
+      }
+     ],
+     "header_style": "plain",
+     "header_align": "center",
+     "border": "dotted",
+     "text_color": "#7030A0",
+     "header_color": "#7030A0"
+    }
+   },
+   "b_monthly_illustration": {
+    "type": "TABLE",
+    "title": "Monthly Cost Illustration (Minimum Budget)",
+    "page_break_before": false,
+    "title_level": 3,
+    "title_color": "#001C5C",
+    "data": {
+     "columns": [
+      {
+       "label": "Item",
+       "width": 60
+      },
+      {
+       "label": "Amount",
+       "width": 40,
+       "align": "right"
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "Meta Advertising Budget",
+        "₹ 7,200"
+       ]
+      },
+      {
+       "cells": [
+        "Campaign Setup & Management",
+        "₹ 1,500"
+       ]
+      },
+      {
+       "cells": [
+        "Campaign Monitoring & Optimization",
+        "₹ 1,500"
+       ]
+      },
+      {
+       "cells": [
+        "One Poster / AI Reel Creative",
+        "₹ 300"
+       ]
+      },
+      {
+       "cells": [
+        "Total",
+        "₹ 10,500"
+       ],
+       "total": true
+      }
+     ],
+     "header_style": "plain",
+     "header_align": "center",
+     "border": "double"
+    }
+   },
+   "b_closing_note": {
+    "type": "RICH_TEXT",
+    "title": "Closing note",
+    "page_break_before": false,
+    "hide_title": true,
+    "data": {
+     "html": "<p>We look forward to supporting KSFE Regional Office Ernakulam in generating quality chitty enquiries through targeted Facebook and Instagram advertising campaigns.</p>",
+     "format": "structured"
+    }
+   },
+   "b_terms": {
+    "type": "TERMS_LIST",
+    "title": "TERMS AND CONDITIONS:",
+    "page_break_before": false,
+    "title_level": 2,
+    "title_color": "#FF0000",
+    "title_underline": true,
+    "data": {
+     "format": "structured",
+     "numbered": true,
+     "clauses": [
+      {
+       "body": "<p>Agreed amounts for services should be paid on or before the 5th of every month in advance.</p>"
+      },
+      {
+       "body": "<p>For discontinuation of services, one (1) month prior intimation is to be given.</p>"
+      },
+      {
+       "body": "<p>If any other purchasing/paid listing/ads etc. is required it will be charged extra.</p>"
+      },
+      {
+       "body": "<p>We shall not be responsible for any non-licensed image usage or content by the client himself.</p>"
+      },
+      {
+       "body": "<p>Clients must provide necessary access to their Facebook and Instagram accounts for management and advertising purposes.</p>"
+      },
+      {
+       "body": "<p>Clients are responsible for providing accurate information and materials for content creation and advertising campaigns.</p>"
+      },
+      {
+       "body": "<p>Clients must adhere to Facebook's and LinkedIn terms of service and community guidelines.</p>"
+      },
+      {
+       "body": "<p>We will make reasonable efforts to provide quality services, but we do not guarantee specific results or outcomes as the social media algorithms are not predictable completely.</p>"
+      },
+      {
+       "body": "<p>We are not liable for any losses or damages incurred as a result of factors beyond our control, including changes to social media algorithms or policies.</p>"
+      },
+      {
+       "body": "<p>New service requirements will be charged extra at a mutually agreed cost.</p>"
+      },
+      {
+       "body": "<p>We reserve the right to modify these terms and conditions at any time. Clients will be notified of any changes, and continued use of our services constitutes acceptance of the revised terms.</p>"
+      },
+      {
+       "body": "<p>Portfolio Rights: Grehasoft may mention the Company name in their client list, portfolio, case studies, and PR activities. No confidential data will be shared.</p>"
+      },
+      {
+       "body": "<p>Proposal Validity: This proposal is valid for a period of three (3) months from the date of submission.</p>"
+      },
+      {
+       "body": "<p>Please contact us with any questions or concerns regarding our services or terms.</p>"
+      },
+      {
+       "body": "<p>By engaging our services, clients agree to abide by these terms and conditions.</p>"
+      },
+      {
+       "body": "<p>Support & Availability: Support will be available via Phone, WhatsApp, Botim, Email, Messenger, etc., on all working days between 9:00 AM to 6:00 PM IST.</p>"
+      }
+     ],
+     "closing": {
+      "heading": "WISHING YOU A GREAT DAY!!",
+      "signatory_html": "<p><b>RAJI T SKARIAH</b><br/><b>GREHASOFT,</b><br/><b>91 98954 80 145 | +91 89215 40 183|</b><br/><b>info@grehasoft.com | grehasoft@gmail.com</b></p>",
+      "show_place": true,
+      "show_date": true
+     }
+    }
+   }
+  },
+  "pricing_defaults": {
+   "currency": "INR",
+   "items": [],
+   "discount": 0,
+   "fill_selected_services": true
+  }
+ },
+ "sg-social-media-marketing": {
+  "style": {
+   "template": "corporate",
+   "typography": {
+    "fontFamily": "Poppins"
+   }
+  },
+  "cover": {
+   "place": "Kochi",
+   "design": {
+    "title": "Social Media Lead Generation Proposal",
+    "title_color": "#00AC50",
+    "title_underline": true,
+    "label_color": "#1F2937",
+    "label_underline": true,
+    "prepared_for": [
+     {
+      "text": "<b>{{client_company}}</b>",
+      "size": "large",
+      "color": "#2C20E8"
+     }
+    ],
+    "prepared_by": [
+     {
+      "text": "<b>GREHASOFT,</b>",
+      "size": "medium",
+      "color": "#00AC50"
+     },
+     {
+      "text": "<b>VISMAYA BUILDING, INFOPARK PAHSE 1,</b>",
+      "size": "medium",
+      "color": "#00AC50"
+     },
+     {
+      "text": "<b>KAKKANADU, KOCHI, KERALA.</b>",
+      "size": "medium",
+      "color": "#00AC50"
+     },
+     {
+      "text": "<b>Website:</b> www.grehasoft.com",
+      "size": "medium",
+      "color": "#00AC50"
+     },
+     {
+      "text": "<b>Email:</b> grehasoft@gmail.com, info@grehasoft.com",
+      "size": "medium",
+      "color": "#00AC50"
+     }
+    ],
+    "date_format": "DD-MM-YYYY",
+    "date_color": "#0450F4"
+   }
+  },
+  "sections": [
+   "cover",
+   "b_cover_letter",
+   "b_social_setup",
+   "b_content_ads",
+   "b_gbp_setup",
+   "b_local_seo",
+   "b_investment_summary",
+   "b_investment_totals",
+   "b_meta_budget",
+   "b_key_benefits",
+   "b_terms_intro",
+   "b_terms"
+  ],
+  "blocks": {
+   "b_cover_letter": {
+    "type": "RICH_TEXT",
+    "title": "Cover Letter",
+    "page_break_before": true,
+    "hide_title": true,
+    "data": {
+     "html": "<p>Dear Sir,</p><p>With reference to the communication we had, the following proposal is submitted for your kind consideration.</p><p>We understand that finding the right agency for your brand promotions can be challenging. At GrehaSoft, we're confident in delivering the best results based on our experience and past projects.</p><p>While we cannot guarantee specific leads or search engine rankings, we assure you that we will strive for optimal results using the most up-to-date methods available.</p><p>Typically, we observe a 10-30% monthly increase in leads and *quality traffic.</p><p>Best regards,</p><p><b>Raji T. Skariah</b><br/>Grehasoft<br/>+91 89215 40 183 | +91 98954 80 145<br/>info@grehasoft.com | grehasoft@gmail.com</p>",
+     "format": "structured"
+    }
+   },
+   "b_social_setup": {
+    "type": "RICH_TEXT",
+    "title": "1. Social Media Setup & Marketing Foundation",
+    "page_break_before": true,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<h3>One-Time Setup – ₹2,000</h3><p>Grehasoft will establish and professionally configure the client's social media marketing presence across:</p><ul><li>Facebook</li><li>Instagram</li><li>LinkedIn</li></ul><h3>Scope of Work</h3><p><b>Social Media Page & Profile Setup</b></p><ul><li>Facebook Business Page creation/setup</li><li>Instagram Business Profile setup</li><li>LinkedIn Business Page setup</li><li>Professional profile picture/logo placement</li><li>Cover/banner image setup</li><li>Basic page/profile optimization</li><li>Business information, contact details and service information</li><li>Website and contact information integration</li></ul><p><b>WhatsApp Business Integration</b></p><ul><li>Business WhatsApp connection with relevant social media platforms</li><li>WhatsApp contact/button integration</li><li>Basic WhatsApp Business configuration</li></ul><p><b>Meta Business Setup</b></p><ul><li>Meta Business Portfolio creation</li><li>Meta advertising account setup</li><li>Basic business asset configuration</li><li>Facebook/Instagram asset connection</li></ul>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_content_ads": {
+    "type": "RICH_TEXT",
+    "title": "2. Social Media Content & Meta Ads Management",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<h3>Monthly Package – ₹12,000/month</h3><p>Grehasoft will manage the client's social media content and Meta advertising campaigns with a consistent weekly posting frequency.</p><h3>Monthly Content</h3><p><b>8 Social Media Posters + 2 Ai Reels per month</b></p><p>Posting frequency:</p><p><b>Approximately 2 content pieces per week</b></p><p>Content will be created around relevant services, customer awareness, educational topics, promotional content, brand positioning and engagement.</p><h3>Meta Ads Management</h3><p>Up to <b>2 Meta advertising campaigns per month</b>, including:</p><ul><li>Campaign planning</li><li>Campaign creation and setup</li><li>Audience targeting</li><li>Ad set configuration</li><li>Ad creative integration</li><li>Campaign monitoring</li><li>Basic optimization</li><li>Performance monitoring</li><li>Monthly campaign report</li></ul><h3>Important Note Regarding Meta Advertising Budget</h3><p><b>Meta advertising charges are NOT included in the above ₹10,000 monthly professional fee.</b></p><p>The advertising budget paid directly to Meta will be decided and funded by the client according to the client's preferred advertising budget.</p><p>The client has complete control over how much they wish to spend on Meta advertising.</p><p>Grehasoft's ₹10,000/month fee covers the <b>content creation (Posters & Reels), campaign setup, management, monitoring, optimization and reporting services only.</b></p>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_gbp_setup": {
+    "type": "RICH_TEXT",
+    "title": "3. Google Business Profile / Google Maps Setup",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<h3>One-Time Setup – ₹5,000</h3><p>Grehasoft will establish and optimize the client's Google Business Profile to improve its professional presentation and local search visibility.</p><h3>Scope of Work</h3><ul><li>Google Business Profile setup</li><li>Business information configuration</li><li>Business category selection</li><li>Business description optimization</li><li>Contact information setup</li><li>Website integration</li><li>Service information setup</li><li>Business hours configuration</li><li>Profile image/logo setup</li><li>Cover image setup</li><li>Google Maps integration</li><li>Profile optimization</li><li>Verification assistance/process coordination</li></ul>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_local_seo": {
+    "type": "RICH_TEXT",
+    "title": "4. Local SEO & Google Business Profile SEO",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<h3>Monthly Local SEO – ₹5,000/month</h3><p>Ongoing Local SEO will focus on improving the client's visibility in Google Search and Google Maps for relevant local searches.</p><h3>Scope of Work</h3><ul><li>Google Business Profile optimization</li><li>Google Maps SEO</li><li>Local keyword research</li><li>Local search optimization</li><li>Business Profile content optimization</li><li>Service/category optimization</li><li>Google Business Profile updates</li><li>Local relevance and visibility improvements</li><li>Local citation/directory optimization where applicable</li><li>Review/ratings strategy recommendations</li><li>Competitor/local search analysis</li><li>Ongoing SEO monitoring</li><li>Monthly performance reporting</li></ul><p>The objective is to strengthen the client's local online presence and improve opportunities to appear when potential customers search for relevant massage therapy and wellness services in the target service areas.</p>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_investment_summary": {
+    "type": "TABLE",
+    "title": "INVESTMENT SUMMARY",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "columns": [
+      {
+       "label": "Service",
+       "width": 58
+      },
+      {
+       "label": "Frequency",
+       "width": 16
+      },
+      {
+       "label": "Professional Fee",
+       "width": 26,
+       "align": "right"
+      }
+     ],
+     "rows": [
+      {
+       "cells": [
+        "Social Media Setup – Facebook, Instagram & LinkedIn",
+        "One Time",
+        "₹2,000"
+       ]
+      },
+      {
+       "cells": [
+        "Social Media Content + Meta Ads Management",
+        "Monthly",
+        "₹12,000/month"
+       ]
+      },
+      {
+       "cells": [
+        "Google Business Profile / Google Maps Setup",
+        "One Time",
+        "₹5,000"
+       ]
+      },
+      {
+       "cells": [
+        "Local SEO / Google Business Profile / Google Maps SEO",
+        "Monthly",
+        "₹5,000/month"
+       ]
+      }
+     ],
+     "header_style": "bold",
+     "header_align": "center",
+     "border": "double"
+    }
+   },
+   "b_investment_totals": {
+    "type": "RICH_TEXT",
+    "title": "Investment totals",
+    "page_break_before": false,
+    "hide_title": true,
+    "data": {
+     "html": "<h3>One-Time Setup Investment</h3><p><b>₹7,000</b></p><h3>Recurring Monthly Investment</h3><p><b>₹17,000/month</b></p>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_meta_budget": {
+    "type": "RICH_TEXT",
+    "title": "META ADVERTISING BUDGET",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<p>The Meta advertising budget is <b>not included</b> in the above pricing.</p><p>The client will directly fund the Meta advertising account with the amount they choose to spend.</p><p>For example, if the client chooses to spend $X per month on Meta advertising, that amount will be paid towards Meta advertising separately from Grehasoft's professional service fee.</p><p>There is <b>no fixed minimum advertising budget included in this proposal</b>. The advertising budget can be decided based on the client's marketing objectives and available budget.</p>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_key_benefits": {
+    "type": "RICH_TEXT",
+    "title": "KEY BENEFITS",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<p>Through this engagement, Grehasoft will help establish and strengthen the client's digital presence across:</p><p><b>Facebook + Instagram + LinkedIn +  Google Search + Google Maps</b></p><p>The combined strategy is designed to support:</p><ul><li>Brand awareness</li><li>Social media presence</li><li>Customer enquiries</li><li>Lead generation through Meta campaigns</li><li>Google Maps visibility</li><li>Local search visibility</li><li>Online reputation and trust</li><li>Consistent digital content</li><li>Long-term local SEO growth</li></ul>",
+     "format": "structured",
+     "heading_color": "#404040"
+    }
+   },
+   "b_terms_intro": {
+    "type": "RICH_TEXT",
+    "title": "TERMS & CONDITIONS",
+    "page_break_before": false,
+    "title_level": 2,
+    "title_color": "#00AC50",
+    "title_underline": true,
+    "data": {
+     "html": "<ol><li>The above fees are Grehasoft's professional service charges. The agreed service fee and initial ad budget must be paid in advance before the commencement of the campaign.</li><li>Meta advertising spend is separate and is paid by the client.</li><li>Google/Meta platform charges, if any, are not included in Grehasoft's professional fees.</li><li>SEO results depend on competition, search demand, website quality, Google algorithm changes and other external factors. Specific rankings cannot be guaranteed.</li></ol>",
+     "format": "structured"
+    }
+   },
+   "b_terms": {
+    "type": "TERMS_LIST",
+    "title": "Terms & Conditions (clauses)",
+    "page_break_before": false,
+    "hide_title": true,
+    "data": {
+     "format": "structured",
+     "numbered": true,
+     "clauses": [
+      {
+       "title": "Duration & Commitment",
+       "body": "<p>The SMM is planned in structured phases. Any early termination requires a minimum of one (1) month intimation.</p>"
+      },
+      {
+       "title": "Scope of Work",
+       "body": "<p>This proposal includes only the agreed services (poster/reels creatives, campaign setup, ad management, and optimization). Any additional services (video production, extra creatives, landing pages, etc.) will be charged separately upon mutual agreement.</p>"
+      },
+      {
+       "title": "Client Responsibilities",
+       "body": "<ul><li>Provide accurate business information, package details, photographs, service details, offers and other materials required for content creation, account verification.</li><li>Share necessary approvals on time and access to Facebook and Instagram accounts (or Business Manager access)</li><li>Ensure timely follow-up on generated leads</li><li>Content will be prepared based on the information and materials provided by the client and the agreed marketing strategy.</li></ul>"
+      },
+      {
+       "title": "Content & Compliance",
+       "body": "<p>The client is responsible for ensuring that all provided content (images, videos, logos, claims, etc.) is legally compliant and does not violate copyright, trademark, or advertising regulations.</p>"
+      },
+      {
+       "title": "Platform Policies",
+       "body": "<p>All campaigns will comply with Meta (Facebook & Instagram) advertising policies. The agency is not responsible for ad rejections due to policy violations related to client content or business category.</p>"
+      },
+      {
+       "title": "Performance Disclaimer",
+       "body": "<p>While we implement best practices to achieve optimal results, we do not guarantee a fixed number of leads or conversions, as performance depends on multiple factors including market demand, competition, audience behavior, and platform algorithms.</p>"
+      },
+      {
+       "title": "Lead Quality Disclaimer",
+       "body": "<p>The agency is responsible for generating leads, but conversion into bookings/sales depends on the client’s internal sales process and follow-up efficiency.</p>"
+      },
+      {
+       "title": "Ad Account & Data Ownership",
+       "body": "<p>All ad accounts, data, and leads generated will remain the property of the client. The agency will only have access for campaign management purposes.</p>"
+      },
+      {
+       "title": "Delays & Approvals",
+       "body": "<p>Any delays in approvals, content submission, or payments from the client side may impact campaign timelines and performance. The agency will not be held responsible for such delays.</p>"
+      },
+      {
+       "title": "Force Majeure",
+       "body": "<p>The agency shall not be liable for any failure or delay in performance due to circumstances beyond control, including platform outages, policy changes, or unforeseen events.</p>"
+      },
+      {
+       "title": "Confidentiality",
+       "body": "<p>Both parties agree to maintain confidentiality of sensitive business information shared during the engagement.</p>"
+      },
+      {
+       "title": "Portfolio Rights",
+       "body": "<p>The agency reserves the right to showcase the client’s brand name, creatives, and campaign results in its portfolio, case studies, and marketing materials. No confidential information will be disclosed.</p>"
+      },
+      {
+       "title": "Modification of Terms",
+       "body": "<p>The agency reserves the right to update these terms. Clients will be notified of any changes, and continued engagement will be considered acceptance of the revised terms.</p>"
+      },
+      {
+       "title": "Proposal Validity",
+       "body": "<p>This proposal is valid for 30 days from the date of submission.</p>"
+      },
+      {
+       "title": "Support & Communication",
+       "body": "<p>Support will be provided via Phone, WhatsApp, Email, or other agreed channels on working days between 9:00 AM – 6:00 PM IST.</p>"
+      },
+      {
+       "title": "Acceptance of Terms",
+       "body": "<p>By approving this proposal and initiating payment, the client agrees to all the above terms and conditions.</p><p><b><i>For any queries or clarifications, please feel free to contact us.</i></b></p>"
+      }
+     ],
+     "closing": {
+      "heading": "WISHING YOU A GREAT DAY!!",
+      "signatory_html": "<p>Raji T. Skariah<br/>+91 89215 40183 | +91 98954 80145<br/>info@grehasoft.com | grehasoft@gmail.com</p>",
+      "show_place": true,
+      "show_date": true
+     }
+    }
+   }
+  },
+  "pricing_defaults": {
+   "currency": "INR",
+   "items": [],
+   "discount": 0,
+   "fill_selected_services": true
+  }
+ },
+ "falcon-seo-aeo-geo-gbp": {
+  "style": {
+   "template": "corporate",
+   "typography": {
+    "fontFamily": "Poppins"
+   }
+  },
+  "cover": {
+   "place": "Kochi",
+   "design": {
+    "title": "Falcon Bottled Water — SEO · AEO · GEO · GBP Proposal",
+    "title_color": "#00B448",
+    "title_underline": true,
+    "label_color": "#1F2937",
+    "label_underline": true,
+    "prepared_for": [
+     {
+      "text": "<b>{{client_company}}</b>",
+      "size": "large",
+      "color": "#08AC18"
+     },
+     {
+      "text": "Website: https://falconbottledwater.com",
+      "size": "small",
+      "color": "#1F2937"
+     }
+    ],
+    "prepared_by": [
+     {
+      "text": "<b>Grehasoft, Infopark, Kochi, Kerala, India</b>",
+      "size": "large",
+      "color": "#0044F0"
+     }
+    ],
+    "date_format": "DD-MM-YYYY",
+    "date_color": "#0450F4"
+   }
+  },
+  "sections": [
+   "cover",
+   "b_cover_letter",
+   "b_intro",
+   "b_overview",
+   "b_goal",
+   "b_baseline",
+   "b_problem",
+   "b_strategy",
+   "b_pricing_terms",
+   "b_why_grehasoft",
+   "b_contact",
+   "b_terms"
+  ],
+  "blocks": {
+   "b_cover_letter": {
+    "type": "RICH_TEXT",
+    "title": "Cover Letter",
+    "page_break_before": true,
+    "hide_title": true,
+    "data": {
+     "html": "<p><b>Dear Sir,</b></p><p>With reference to our discussion, we are pleased to submit the following SEO, AEO, GEO & GBP proposal for your kind consideration.</p><p>As your trusted digital partner for website development, we understand your business goals and the importance of strengthening your online visibility in a competitive market. Our objective is to enhance your website’s search engine presence, attract relevant visitors, and improve the overall digital reach of your brand.</p><p>At Grehasoft, we follow ethical, result-oriented SEO and AI visibility strategies aligned with Google’s latest best practices and evolving search technologies. We avoid black-hat or shortcut methods that may produce quick, temporary gains but can negatively impact long-term search performance and website credibility.</p><p>While no agency can ethically guarantee specific Google rankings or a fixed number of leads, we are committed to delivering the best possible results through consistent optimization, high-quality strategies, and continuous performance improvements. Based on our experience across various industries, businesses typically experience gradual improvement in quality website traffic and online visibility over time.</p><p>Our focus is not merely on increasing visitor numbers, but on attracting quality traffic — visitors who are genuinely relevant to your business and more likely to convert into potential customers. Meaningful traffic helps improve engagement and contributes positively to long-term SEO performance.</p><p>We sincerely appreciate the opportunity to continue our association with your esteemed organization and look forward to supporting your continued digital growth.</p><p>Thank you for your trust and consideration.</p><p>Warm Regards,<br/>Team Grehasoft</p>",
+     "format": "structured"
+    }
+   },
+   "b_intro": {
+    "type": "RICH_TEXT",
+    "title": "Introduction",
+    "page_break_before": true,
+    "hide_title": true,
+    "data": {
+     "html": "<p><i>This proposal is a confidential, actionable engagement plan combining SEO, AEO, Generative/Local Engine Optimization (GEO) and full Google Business Profile (GBP) management to convert impressions into measurable leads for Falcon Bottled Water</i></p>",
+     "format": "structured",
+     "text_color": "#001C5C"
+    }
+   },
+   "b_overview": {
+    "type": "RICH_TEXT",
+    "title": "Overview",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<p>Falcon's website shows strong organic visibility through website SEO works. (<i>27.8K monthly impressions, multiple #1–#3 positions for branded queries</i>).  <i>But local lead volume is below potential because local and GBP (Google Map) signals are not ranking.</i> For a water delivery business, GBP performance directly drives calls, orders and repeat customers.</p>",
+     "format": "structured"
+    }
+   },
+   "b_goal": {
+    "type": "RICH_TEXT",
+    "title": "Goal",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<p>Convert existing impressions into a 2–3x increase in calls, WhatsApp orders and quote requests by aligning website SEO with AEO/GEO tactics and by taking full ownership of GBP management.</p>",
+     "format": "structured"
+    }
+   },
+   "b_baseline": {
+    "type": "RICH_TEXT",
+    "title": "Current baseline (August 2026) — key data points",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<p><b>Metric Value Notes</b><br/>Organic impressions - 27,800  - ↑ 17.3% month over a month<br/>Organic clicks - 797 - ↑ 7.5% month over a month<br/>Top branded CTR - 32%–36%  - Very healthy for brand terms<br/>Non-branded local keywords - Positions 8–13 Low CTR; key leakage in GBP<br/>Average engagement time - 32s - Low dwell time — conversion opportunity<br/>Domain Authority – 14; Improving but needs local signals</p>",
+     "format": "structured"
+    }
+   },
+   "b_problem": {
+    "type": "RICH_TEXT",
+    "title": "Problem statement",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<p>Falcon is visible in organic search for several branded and category keywords but is not capturing local intent at scale. Customers searching for \"water delivery near me\", \"5 gallon water\" or \"bottled water delivery Dubai\" often rely on the Google local pack and GBP to call, request quotes or place WhatsApp orders. The current GBP (Google Business/Map Profile) is not ranking for many high‑intent local queries; this project transfers GBP management to Grehasoft, aligns website SEO with AEO/GEO signals, and deploys conversion optimization to increase lead volume.</p>",
+     "format": "structured"
+    }
+   },
+   "b_strategy": {
+    "type": "RICH_TEXT",
+    "title": "Strategy overview",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<ol><li><b>SEO (Search Engine Optimization):</b> strengthen non‑branded and long‑tail rankings, improve CTR and on‑page conversion paths.</li><li><b>AEO (Answer Engine Optimization):</b> structure content to be cited by ChatGPT/Gemini/Perplexity and to capture featured snippets and People‑Also‑Ask answers.</li><li><b>GEO (Generative/Local Engine Optimization):</b> build consistent external factual signals (citations, directories, local content) that generative engines and local maps trust.</li><li><b>GBP Management:</b> full takeover and daily management of Google Business Profile including categories, services, posts, photos, Q&A, reviews, messaging and tracking.</li></ol>",
+     "format": "structured"
+    }
+   },
+   "b_pricing_terms": {
+    "type": "RICH_TEXT",
+    "title": "Pricing and engagement terms",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<p><b>Monthly fee: ₹23,000</b> (inclusive of: <b>SEO + AEO + GEO + GBP</b>)<br/><b>Minimum commitment: 6 months recommended</b> to achieve local pack and AEO placement.<br/><b>Payment terms: advance monthly, payable on or before the 5th</b> of each month. Additional paid items (<i>third‑party services</i>) will be billed separately upon approval.</p>",
+     "format": "structured"
+    }
+   },
+   "b_why_grehasoft": {
+    "type": "RICH_TEXT",
+    "title": "Why Grehasoft",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#001C5C",
+    "data": {
+     "html": "<p>Grehasoft combines technical SEO expertise, modern web architecture understanding, and long-term digital growth strategies to help businesses strengthen their online presence.</p><p>Our focus is on sustainable growth through ethical SEO practices, continuous optimization, AI search readiness, and data-driven performance improvements.</p><p>As Falcon Bottled Water’s website development partner, we already understand your digital ecosystem and business goals, enabling us to implement more effective and business-focused SEO strategies.</p>",
+     "format": "structured"
+    }
+   },
+   "b_contact": {
+    "type": "RICH_TEXT",
+    "title": "Contact Information",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#000000",
+    "data": {
+     "html": "<p><b>Address:</b> Grehasoft, Vismaya Building, Infopark Phase 1, Kakkanad, Kochi, Kerala.<br/><b>Website:</b> www.grehasoft.com<br/><b>Email:</b> info@grehasoft.com, grehasoft@gmail.com<br/><b>Phone / WhatsApp:</b> +91 8921540183</p><p><i>This proposal contains confidential business recommendations prepared exclusively for Falcon Bottled Water, U.A.E. The contents are intended solely for evaluation and strategic discussion and should not be shared with third parties without prior written consent from Grehasoft.</i></p><p><b><i>We look forward to becoming your long-term digital growth partner.</i></b></p>",
+     "format": "structured"
+    }
+   },
+   "b_terms": {
+    "type": "RICH_TEXT",
+    "title": "Terms & Conditions",
+    "page_break_before": false,
+    "title_level": 1,
+    "title_color": "#FF0000",
+    "title_underline": true,
+    "data": {
+     "html": "<ul><li>Agreed service charges shall be paid in advance on or before the <b>5th of every month</b>.</li><li>For discontinuation of services, <b>one (1) month prior written notice</b> must be provided.</li><li>Any paid services such as advertisements, premium listings, paid tools, or third-party purchases will be charged additionally upon client approval.</li><li>Grehasoft shall not be responsible for any copyright or licensing issues relating to content, images, or materials independently uploaded or used by the client.</li><li>SEO activities will be carried out using relevant keywords and strategies intended to improve website visibility and search engine performance.</li><li>The company/brand logo should be provided in high-quality PNG, JPG, PDF, or vector format.</li></ul><h4>Client Requirements</h4><p>For effective SEO execution, the client shall provide:</p><ol><li>Administrative/backend access to the website (if required).</li><li>Permission to implement SEO-related optimizations.</li><li>Access to analytics and performance data (if available).</li><li>Authorization to use company-approved images, logos, and marketing materials.</li><li>Adequate information regarding products/services to be promoted.</li></ol><h4>Important SEO Disclaimer</h4><p>The client acknowledges the following:</p><ol><li>Search engines may update their algorithms and policies at any time, which may impact rankings and visibility.</li><li>Due to keyword competitiveness and external factors, specific rankings (#1 position or top 10 rankings) cannot be guaranteed.</li><li>Grehasoft strictly follows ethical SEO practices and will never engage in black-hat techniques or practices that violate Google guidelines.</li><li>Any website modifications made by third parties may affect SEO performance, for which Grehasoft cannot be held responsible.</li><li>Product/service liabilities remain solely the responsibility of the client organization.</li><li>AI-powered search visibility and GEO readiness depend on multiple external platform factors, algorithms, and evolving technologies; therefore, specific placement or visibility within AI-generated responses cannot be guaranteed.</li></ol><ul><li>Additional requirements beyond the agreed scope shall be charged separately upon mutual agreement.</li><li>Advertising costs on platforms such as Google, Meta (Facebook/Instagram), LinkedIn, or other third-party platforms shall be borne directly by the client.</li><li>Support will be available during working hours through Phone, WhatsApp, Email, Messenger, Botim, etc.</li></ul>",
+     "format": "structured",
+     "heading_color": "#000000"
+    }
+   }
+  },
+  "pricing_defaults": {
+   "currency": "INR",
+   "items": [],
+   "discount": 0,
+   "fill_selected_services": true
+  }
+ },
+ "meral-logo-branding": {
+  "style": {
+   "template": "corporate",
+   "typography": {
+    "fontFamily": "Poppins"
+   },
+   "document_design": "logo_branding"
+  },
+  "cover": {
+   "place": "Kochi",
+   "design": {
+    "title": "Logo & Branding Proposal",
+    "title_color": "#00B050",
+    "title_underline": true,
+    "label_color": "#05044A",
+    "label_underline": true,
+    "prepared_for": [
+     {
+      "text": "{{client_company}}",
+      "size": "large",
+      "color": "#1AB728"
+     }
+    ],
+    "prepared_by": [
+     {
+      "text": "<b>GREHASOFT,</b>",
+      "size": "medium",
+      "color": "#0753F6"
+     },
+     {
+      "text": "<b>VISMAYA BUILDING, INFOPARK PAHSE 1,</b>",
+      "size": "medium",
+      "color": "#0753F6"
+     },
+     {
+      "text": "<b>KAKKANADU, KOCHI, KERALA.</b>",
+      "size": "medium",
+      "color": "#0753F6"
+     },
+     {
+      "text": "<b>Website:</b> www.grehasoft.com",
+      "size": "medium",
+      "color": "#0753F6"
+     },
+     {
+      "text": "<b>Email:</b> grehasoft@gmail.com, info@grehasoft.com",
+      "size": "medium",
+      "color": "#0753F6"
+     }
+    ],
+    "date_format": "DD-MM-YYYY",
+    "date_color": "#0753F6"
+   }
+  },
+  "sections": [
+   "cover",
+   "b_cover_letter",
+   "b_logo_package",
+   "b_basic_branding",
+   "b_complete_branding",
+   "b_add_ons",
+   "b_terms"
+  ],
+  "blocks": {
+   "b_cover_letter": {
+    "type": "RICH_TEXT",
+    "title": "Cover Letter",
+    "page_break_before": true,
+    "hide_title": true,
+    "data": {
+     "html": "<p></p><p></p><p></p><p></p><p>Dear Sir,</p><p></p><p>With reference to our discussion, we are pleased to submit the following Logo Design & Branding proposal for your kind consideration.</p><p></p><p></p><p>We understand that creating a strong brand identity is essential for building credibility and recognition in today’s competitive market. At GrehaSoft, we focus on designing professional, memorable, and meaningful logos that reflect your brand values and create a lasting impression. Our branding approach ensures consistency across all platforms, including digital, print, and social media.</p><p></p><p>Our design process is based on understanding your business, and industry positioning. We emphasize clarity, scalability, and versatility so that your logo performs effectively across websites, social media, business stationery, and marketing materials.</p><p></p><p>We follow a structured design approach with concept development, revisions, and final delivery in multiple formats suitable for both print and digital use. Our goal is to create a timeless brand identity that enhances brand recall, builds trust, and supports your overall marketing efforts.</p><p></p><p></p><p></p><p>Thank you for the opportunity given to us to associate with you. We look forward to creating a strong and impactful brand identity for your business.</p><p></p><p>Warm Regards,<br/>Team GrehaSoft</p>",
+     "format": "structured"
+    }
+   },
+   "b_logo_package": {
+    "type": "PACKAGE",
+    "title": "1. Logo Design Package",
+    "page_break_before": true,
+    "data": {
+     "deliverables_heading": "Deliverables",
+     "deliverables": [
+      "Custom logo concepts (2–3 options)",
+      "Logo revisions (up to 3 rounds)",
+      "Final logo in multiple formats (JPG, PNG, PDF, SVG)",
+      "High-resolution files for print & digital use",
+      "Color and monochrome versions",
+      "Transparent background files"
+     ],
+     "price": "₹5000",
+     "working_days": "4–7 working days"
+    }
+   },
+   "b_basic_branding": {
+    "type": "PACKAGE",
+    "title": "2. Basic Branding Package",
+    "page_break_before": false,
+    "data": {
+     "deliverables_heading": "Deliverables",
+     "deliverables": [
+      "Logo Design (3 concepts + revisions)",
+      "Color palette selection",
+      "Font/Typography selection",
+      "Business Card Design",
+      "Letterhead Design",
+      "Email Signature Design",
+      "Social Media Profile DP & Cover Design",
+      "Basic Brand Guidelines PDF"
+     ],
+     "price": "₹15000",
+     "working_days": "5–10 working days"
+    }
+   },
+   "b_complete_branding": {
+    "type": "PACKAGE",
+    "title": "3. Complete Branding Package",
+    "page_break_before": false,
+    "data": {
+     "deliverables_heading": "Deliverables",
+     "deliverables": [
+      "Logo Design (5 concepts + revisions)",
+      "Brand color palette",
+      "Typography system",
+      "Business Card Design",
+      "Letterhead Design",
+      "Envelope Design",
+      "Email Signature",
+      "Social Media Kit (FB, Insta, LinkedIn covers)",
+      "WhatsApp DP & Banner",
+      "Brand Guidelines Document",
+      "Logo usage rules"
+     ],
+     "price": "₹20,000",
+     "working_days": "7–10 working days"
+    }
+   },
+   "b_add_ons": {
+    "type": "RICH_TEXT",
+    "title": "4. Optional Add-ons (If Required)",
+    "page_break_before": false,
+    "title_level": 2,
+    "title_color": "#000000",
+    "data": {
+     "html": "<ul><li>Additional logo concept — ₹1,000</li><li>Extra revision — ₹500</li><li>Social media post templates (6 designs) — ₹2,000</li><li>Brand guideline detailed document — ₹5,000</li></ul>",
+     "format": "structured"
+    }
+   },
+   "b_terms": {
+    "type": "TERMS_LIST",
+    "title": "TERMS AND CONDITIONS:",
+    "page_break_before": false,
+    "title_level": 2,
+    "title_color": "#FF0000",
+    "title_underline": true,
+    "data": {
+     "format": "structured",
+     "numbered": true,
+     "clauses": [
+      {
+       "body": "<p><b>50% advance payment is required to initiate the project. The remaining 50% shall be paid upon final approval before delivery of source files.</b></p>"
+      },
+      {
+       "body": "<p>Initial logo concepts will be shared within the agreed timeline. Revisions will be provided as per the package selected. Additional revisions will be charged extra.</p>"
+      },
+      {
+       "body": "<p>The client must provide complete business details, brand preferences, color choices (if any), and reference samples before starting the design process.</p>"
+      },
+      {
+       "body": "<p>Any major change in concept after approval of initial design direction will be treated as a new requirement and may be charged additionally.</p>"
+      },
+      {
+       "body": "<p>Final deliverables will be provided in standard formats such as JPG, PNG, PDF, and vector formats (AI/SVG) as applicable to the selected package.</p>"
+      },
+      {
+       "body": "<p>Source files will be shared only after full and final payment is completed.</p>"
+      },
+      {
+       "body": "<p>Once the logo is finalized and approved, further modifications will be treated as a new task and charged separately.</p>"
+      },
+      {
+       "body": "<p><b>The client is responsible for verifying spelling, content, and details before final approval. We will not be responsible for errors approved in the final design.</b></p>"
+      },
+      {
+       "body": "<p>We reserve the right to showcase the completed logo/branding in our portfolio unless otherwise agreed in writing.</p>"
+      },
+      {
+       "body": "<p>If the project is paused for more than 15 days due to lack of client response, the timeline may be extended accordingly.</p>"
+      },
+      {
+       "body": "<p>If the project is cancelled after work has commenced, the advance amount is non-refundable.</p>"
+      },
+      {
+       "body": "<p>Any additional branding materials not included in the package will be charged separately at mutually agreed cost.</p>"
+      },
+      {
+       "body": "<p>Final logo ownership rights will be transferred to the client after full payment.</p>"
+      },
+      {
+       "body": "<p><b>We shall not be responsible for trademark availability. Client is advised to verify trademark/legal availability before finalizing the logo.</b></p>"
+      }
+     ],
+     "closing": {
+      "heading": "WISHING YOU A GREAT DAY!!",
+      "signatory_html": "<p>RAJI T SKARIAH<br/>GREHASOFT<br/><b>91 98954 80 145 | +91 89215 40 183|</b><br/><b>info@grehasoft.com | grehasoft@gmail.com</b></p>",
+      "show_date": false
+     }
+    }
+   }
+  },
+  "pricing_defaults": {
+   "currency": "INR",
+   "items": [],
+   "discount": 0,
+   "fill_selected_services": true
+  }
+ }
+}

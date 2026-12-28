@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Test } from '@nestjs/testing';
 import { BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
-import { BackupStatus, BackupType } from '@prisma/client';
+import { BackupStatus, BackupType, Prisma } from '@prisma/client';
 import { BackupsService } from './backups.service';
 import { PrismaService } from '../../core/prisma.service';
 import { PdfService } from '../../core/pdf.service';
@@ -20,10 +20,13 @@ const MODELS = [
   'role', 'department', 'user', 'taskType', 'client', 'lead', 'leadAssignment', 'leadFollowup', 'portalUserAudit',
   'project', 'milestone', 'projectMember', 'projectActivityLog', 'task', 'taskAssignment', 'taskProgress', 'taskFile',
   'taskReview', 'taskComment', 'invoice', 'invoiceItem', 'invoicePayment', 'proposal', 'proposalItem', 'employee', 'hRDocument',
+  'proposalTemplate', 'proposalTemplateVersion',
 ] as const;
 const NEVER_RESTORED = ['role', 'user', 'department', 'taskType'] as const;
 
-const FINANCE_TABLES = ['invoices', 'invoice_items', 'invoice_payments', 'proposals', 'proposal_items'];
+const FINANCE_TABLES = [
+  'invoices', 'invoice_items', 'invoice_payments', 'proposal_templates', 'proposal_template_versions', 'proposals', 'proposal_items',
+];
 const CLIENTS_TABLES = ['clients', 'leads', 'lead_assignments', 'lead_followups', 'portal_user_audit'];
 const OPERATIONS_TABLES = [
   'projects', 'milestones', 'project_members', 'project_activity_logs', 'tasks',
@@ -163,7 +166,8 @@ describe('BackupsService category restore', () => {
       expect(result).toMatchObject({ selected_categories: ['FINANCE'], restored_tables: ['invoices', 'invoice_items'], attempted: 3, restored: 3, failed: 0 });
       expect(prisma.invoice.create).toHaveBeenCalledTimes(2);
       expect(prisma.invoiceItem.create).toHaveBeenCalledTimes(1);
-      for (const model of MODELS.filter((m) => !['invoice', 'invoiceItem', 'invoicePayment', 'proposal', 'proposalItem'].includes(m))) {
+      const finance = ['invoice', 'invoiceItem', 'invoicePayment', 'proposal', 'proposalItem', 'proposalTemplate', 'proposalTemplateVersion'];
+      for (const model of MODELS.filter((m) => !finance.includes(m))) {
         expect(prisma[model].findUnique).not.toHaveBeenCalled();
         expect(writesTo(model)).toEqual([]);
       }
@@ -260,6 +264,101 @@ describe('BackupsService category restore', () => {
       expect(upserted).toMatchObject({ attempted: 3, restored: 3, skipped: 0 });
       // Relation objects are stripped, as before
       expect(prisma.invoice.update).toHaveBeenCalledWith({ where: { id: 1 }, data: { id: 1, client_id: 5, total: 100 } });
+    });
+  });
+
+  describe('proposal templates (FINANCE)', () => {
+    const SHA_A = 'a'.repeat(64);
+    const SHA_B = 'b'.repeat(64);
+    const template = (over: Record<string, unknown> = {}) => ({
+      id: 4,
+      name: '2026-01 SEO / AEO / GEO',
+      service_key: 'seo-aeo-geo',
+      description: null,
+      crm_services: ['SEO'],
+      is_active: true,
+      archived_at: null,
+      draft_content: null,
+      draft_revision: 3,
+      draft_updated_at: '2026-12-01T10:00:00.000Z',
+      draft_updated_by_id: 9,
+      created_by_id: 77,
+      created_at: '2026-11-01T10:00:00.000Z',
+      updated_at: '2026-12-01T10:00:00.000Z',
+      ...over,
+    });
+    const version = (id: number, sha: string, over: Record<string, unknown> = {}) => ({
+      id,
+      template_id: 4,
+      version_number: id,
+      schema_version: 1,
+      content: { sections: ['cover', 'b_intro'], blocks: { b_intro: { type: 'TEXT', title: 'Intro', data: { text: 'Hi' } } } },
+      content_sha256: sha,
+      change_notes: '2026-12-01 first release',
+      published_by_id: 77,
+      published_at: '2026-12-01T10:00:00.000Z',
+      ...over,
+    });
+
+    beforeEach(() => {
+      // Users 9 exists in the target database, 77 does not
+      prisma.user.findUnique.mockImplementation(async ({ where }: any) => (where.id === 9 ? { id: 9 } : null));
+    });
+
+    it('restores templates before versions, keeps text that looks like a date, writes JSON null as DB NULL and clears missing authors', async () => {
+      snapshot['data/proposal_templates.json'] = [template()];
+      snapshot['data/proposal_template_versions.json'] = [version(1, SHA_A)];
+
+      const result = await restore(fullBackup, { categories: [BackupCategory.FINANCE] });
+
+      expect(result.restored_tables).toEqual(['invoices', 'invoice_items', 'proposal_templates', 'proposal_template_versions']);
+      const templateData = prisma.proposalTemplate.create.mock.calls[0][0].data;
+      expect(templateData.name).toBe('2026-01 SEO / AEO / GEO');
+      expect(templateData.draft_content).toBe(Prisma.DbNull);
+      expect(templateData.crm_services).toEqual(['SEO']);
+      expect(templateData.draft_updated_by_id).toBe(9);
+      expect(templateData.created_by_id).toBeNull();
+      expect(templateData.created_at).toBeInstanceOf(Date);
+      const versionData = prisma.proposalTemplateVersion.create.mock.calls[0][0].data;
+      expect(versionData).toMatchObject({ id: 1, template_id: 4, content_sha256: SHA_A, change_notes: '2026-12-01 first release', published_by_id: null });
+      expect(versionData.published_at).toBeInstanceOf(Date);
+      for (const model of NEVER_RESTORED) expect(writesTo(model)).toEqual([]);
+    });
+
+    it('never overwrites an existing version, even with UPSERT; a different hash is reported by id only and skipped', async () => {
+      snapshot['data/proposal_templates.json'] = [template()];
+      snapshot['data/proposal_template_versions.json'] = [version(1, SHA_A), version(2, SHA_B), version(3, SHA_A)];
+      prisma.proposalTemplate.findUnique.mockResolvedValue({ id: 4 });
+      prisma.proposalTemplateVersion.findUnique.mockImplementation(async ({ where }: any) =>
+        where.id === 1 ? { id: 1, content_sha256: SHA_A } : where.id === 2 ? { id: 2, content_sha256: SHA_A } : null,
+      );
+
+      const result = await restore(fullBackup, { categories: [BackupCategory.FINANCE], conflictStrategy: 'UPSERT' });
+
+      expect(prisma.proposalTemplate.update).toHaveBeenCalledTimes(1); // templates follow the strategy
+      expect(prisma.proposalTemplateVersion.update).not.toHaveBeenCalled();
+      expect(prisma.proposalTemplateVersion.upsert).not.toHaveBeenCalled();
+      expect(prisma.proposalTemplateVersion.create).toHaveBeenCalledTimes(1);
+      expect(prisma.proposalTemplateVersion.create.mock.calls[0][0].data.id).toBe(3);
+      expect(result).toMatchObject({ skipped: 2, failed: 0 });
+      const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(logged).toContain('proposal_template_versions row #2 differs from the existing version');
+      expect(logged).not.toContain(SHA_B);
+    });
+
+    it('SKIP_EXISTING leaves an existing template untouched', async () => {
+      snapshot['data/proposal_templates.json'] = [template()];
+      prisma.proposalTemplate.findUnique.mockResolvedValue({ id: 4 });
+      await restore(fullBackup, { categories: [BackupCategory.FINANCE], conflictStrategy: 'SKIP_EXISTING' });
+      expect(writesTo('proposalTemplate')).toEqual([]);
+    });
+
+    it('other categories never touch the template tables', async () => {
+      snapshot['data/proposal_templates.json'] = [template()];
+      snapshot['data/proposal_template_versions.json'] = [version(1, SHA_A)];
+      await restore(fullBackup, { categories: [BackupCategory.CLIENTS, BackupCategory.HR, BackupCategory.OPERATIONS] });
+      expect(writesTo('proposalTemplate')).toEqual([]);
+      expect(writesTo('proposalTemplateVersion')).toEqual([]);
     });
   });
 

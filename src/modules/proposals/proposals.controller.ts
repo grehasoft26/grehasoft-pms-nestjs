@@ -1,23 +1,33 @@
-import { Controller, Get, Post, Put, Patch, Delete, Param, Query, Body, UseGuards, ParseIntPipe, HttpCode, HttpStatus, Res, Header } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Param, Query, Body, UseGuards, ParseIntPipe, HttpCode, HttpStatus, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { ProposalsService } from './proposals.service';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../core/guards/permissions.guard';
 import { Permissions } from '../../core/decorators/permissions.decorator';
+import { ClientAccess } from '../../core/decorators/client-access.decorator';
 import { CurrentUser } from '../../core/decorators/current-user.decorator';
+import { PROPOSAL_READ_PERMISSIONS, PROPOSAL_WRITE_PERMISSIONS } from '../../core/utils/permission-catalog';
 
+/**
+ * Every route needs a login and a proposal permission (see PROPOSAL_READ/WRITE_PERMISSIONS); SUPER_ADMIN
+ * bypasses as everywhere. CLIENT users reach only the routes marked @ClientAccess, and the service limits
+ * them to their own client's non-draft proposals.
+ */
 @Controller('api/v1/proposals')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ProposalsController {
   constructor(private readonly proposalsService: ProposalsService) {}
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @Permissions(...PROPOSAL_READ_PERMISSIONS)
+  @ClientAccess()
   async findAll(@CurrentUser() user: any, @Query() query: any) {
     return this.proposalsService.findAll(user, query);
   }
 
+  // Live Builder preview of unsaved changes: part of editing
   @Post('preview_pdf')
-  @UseGuards(JwtAuthGuard)
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async previewPdf(
     @CurrentUser() user: any,
     @Body() body: any,
@@ -30,21 +40,20 @@ export class ProposalsController {
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard)
+  @Permissions(...PROPOSAL_READ_PERMISSIONS)
+  @ClientAccess()
   async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
     return this.proposalsService.findOne(id, user);
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions('VIEW_LEADS')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async create(@CurrentUser() user: any, @Body() body: any) {
     return this.proposalsService.create(user, body);
   }
 
   @Put(':id')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions('VIEW_LEADS')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async updatePut(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: any,
@@ -54,8 +63,7 @@ export class ProposalsController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions('VIEW_LEADS')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async update(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: any,
@@ -65,29 +73,27 @@ export class ProposalsController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions('VIEW_LEADS')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
     return this.proposalsService.remove(id, user);
   }
 
   @Post(':id/convert')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions('VIEW_LEADS')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async convertToProject(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
     return this.proposalsService.convertToProject(id, user);
   }
 
   @Post(':id/send')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @Permissions('VIEW_LEADS')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async sendEmail(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
     return this.proposalsService.sendEmail(id, user);
   }
 
   @Get(':id/download_pdf')
-  @UseGuards(JwtAuthGuard)
+  @Permissions(...PROPOSAL_READ_PERMISSIONS)
+  @ClientAccess()
   async downloadPdfGet(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: any,
@@ -99,8 +105,9 @@ export class ProposalsController {
     res.send(pdfBuffer);
   }
 
+  // Download with a posted layout config (prices always come from the saved proposal); staff only
   @Post(':id/download_pdf')
-  @UseGuards(JwtAuthGuard)
+  @Permissions(...PROPOSAL_READ_PERMISSIONS)
   async downloadPdfPost(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: any,

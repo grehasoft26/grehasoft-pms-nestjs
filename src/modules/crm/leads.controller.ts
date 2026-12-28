@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../core/guards/permissions.guard';
 import { Permissions } from '../../core/decorators/permissions.decorator';
 import { CurrentUser } from '../../core/decorators/current-user.decorator';
+import { PROPOSAL_WRITE_PERMISSIONS } from '../../core/utils/permission-catalog';
 
 @Controller('api/v1/leads')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -14,6 +15,15 @@ export class LeadsController {
   @Permissions('VIEW_LEADS')
   async findAll(@CurrentUser() user: any, @Query() query: any) {
     return this.leadsService.findAll(user, query);
+  }
+
+  // Lead picker for creating/editing proposals: VIEW_LEADS or MANAGE_PROPOSALS (= proposal write access).
+  // Picker fields only, same lead scope as the list; full lead records stay behind VIEW_LEADS above/below.
+  // Declared before ':id' so the path is not parsed as an id. No @ClientAccess: CLIENT users get 403.
+  @Get('proposal-options')
+  @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
+  async proposalOptions(@CurrentUser() user: any) {
+    return this.leadsService.findProposalOptions(user);
   }
 
   @Get(':id')
