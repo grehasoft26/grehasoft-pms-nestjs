@@ -33,6 +33,11 @@ SELECT (SELECT 'both tables empty'
 DROP TABLE `proposal_template_versions`;
 DROP TABLE `proposal_templates`;
 
+-- Wrapped in "SELECT * FROM ( ... ) AS t": phpMyAdmin switches the current database to the database of
+-- the first table in a SELECT's FROM clause. Unwrapped (information_schema), DATABASE() would be
+-- information_schema and this count would always be 0.
+SELECT * FROM (
 SELECT COUNT(*) AS tables_left
   FROM information_schema.TABLES
- WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('proposal_templates', 'proposal_template_versions');
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('proposal_templates', 'proposal_template_versions')
+) AS t;

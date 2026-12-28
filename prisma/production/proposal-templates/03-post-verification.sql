@@ -11,8 +11,13 @@
 -- (local MariaDB, migration 20261223100000_add_proposal_templates). Type names are normalised so
 -- that 'int' and 'int(11)' both pass, and JSON passes whether shown as 'json' or as MariaDB's
 -- 'longtext' (MariaDB stores JSON as LONGTEXT with a json_valid CHECK).
+--
+-- The checks are wrapped in "SELECT * FROM ( ... ) AS checks": phpMyAdmin switches the current
+-- database to the database of the first table in a SELECT's FROM clause. Unwrapped, that was
+-- information_schema, so DATABASE() and `proposal_templates` resolved there (#1109).
 -- =====================================================================================
 
+SELECT * FROM (
 SELECT '01 both tables exist, InnoDB' AS check_name,
        COALESCE(GROUP_CONCAT(CONCAT(TABLE_NAME, '=', ENGINE) ORDER BY BINARY TABLE_NAME), 'missing') AS actual,
        'proposal_template_versions=InnoDB,proposal_templates=InnoDB' AS expected,
@@ -108,4 +113,6 @@ SELECT '12 rows: templates / versions (0 / 0 right after the migration; nothing 
 UNION ALL
 SELECT '13 tables in this database (must equal 01 row 11 + 2)',
        COUNT(*), '01 row 11 + 2', 'COMPARE'
-  FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE();
+  FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+) AS checks
+ORDER BY check_name;
