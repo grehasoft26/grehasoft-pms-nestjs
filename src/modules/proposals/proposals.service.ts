@@ -4,7 +4,25 @@ import { PdfService } from '../../core/pdf.service';
 import { MailerService } from '../../core/mailer.service';
 import { formatUserResponse } from '../users/user.serializer';
 import { isClientUser } from '../../core/utils/role-access.util';
-import { resolveProposalTotals, touchesProposalTotals } from './proposal-items';
+import {
+  isPlainObject,
+  normalizeProposalItems,
+  pricingSnapshot,
+  reconcilePricingLines,
+  resolveProposalTotals,
+  touchesProposalTotals,
+} from './proposal-items';
+import {
+  assertValidProposalBlocks,
+  isTemplateProposalConfig,
+  materializeTemplateProposal,
+  parseTemplateId,
+  withServerOwnedKeys,
+} from './proposal-template';
+import { TEMPLATE_CONTENT_SCHEMA_VERSION } from '../proposal-templates/template-content';
+
+/** Prefix of the PDF renderer's message for typed block content it cannot render (generate_proposal_pdf.py). */
+const TEMPLATE_BLOCK_ERROR_MARKER = 'TEMPLATE_BLOCK_ERROR:';
 
 @Injectable()
 export class ProposalsService {
@@ -75,6 +93,8 @@ export class ProposalsService {
       });
       if (client) {
         where.client_id = client.id;
+        // Drafts are internal: client portal users only see proposals that were sent or decided
+        where.NOT = { status: 'draft' };
       } else {
         return query.all === 'true' ? [] : { count: 0, next: null, previous: null, results: [] };
       }
@@ -143,6 +163,9 @@ export class ProposalsService {
       if (!client || proposal.client_id !== client.id) {
         throw new ForbiddenException('You do not have permission to access this proposal.');
       }
+      // A draft of the client's own proposal is reported as missing (it is not shared yet); this also covers
+      // the PDF download and every other path that loads a proposal through findOne.
+      if (proposal.status === 'draft') throw new NotFoundException('Proposal not found');
     }
 
     return this.formatProposal(proposal);
@@ -154,37 +177,55 @@ export class ProposalsService {
     }
 
     const leadId = Number(body.lead || body.leadId);
+    const templateId = parseTemplateId(body.template_id);
     const lead = await this.prisma.lead.findUnique({ where: { id: leadId } });
     if (!lead) throw new BadRequestException({ lead: ['Invalid lead specified.'] });
+    const title = body.title || `${lead.company_name || lead.name} Proposal`;
 
-    const itemsData = body.items || [];
-    // Validated, server-calculated totals (item costs ≥ 0, 0 ≤ discount ≤ subtotal, amount = subtotal − discount);
-    // throws 400 before anything is written.
-    const { subtotal, discount, amount } = resolveProposalTotals({ ...body, items: itemsData });
+    let lines: ReturnType<typeof normalizeProposalItems>;
+    let totals: ReturnType<typeof resolveProposalTotals>;
+    let builderConfig: any;
+    if (templateId !== undefined) {
+      // Content, default pricing and the source reference come from the template's latest published version,
+      // loaded here; the client's builder_config (and any template content or source it claims) is ignored.
+      ({ lines, totals, builderConfig } = await this.materializeFromTemplate(templateId, user, body, lead, title));
+    } else {
+      // Line totals (quantity × rate − discount + tax) and proposal totals (0 ≤ discount ≤ subtotal,
+      // amount = subtotal − discount) are calculated and validated by the server; 400 before anything is written.
+      lines = normalizeProposalItems(body.items || []);
+      totals = resolveProposalTotals({ ...body, items: lines });
+
+      // builder_config.pricing mirrors the saved rows (with their line metadata), never a client-sent copy;
+      // the template-only keys are never accepted from a client
+      builderConfig = isPlainObject(body.builder_config)
+        ? { ...withServerOwnedKeys(body.builder_config, {}), pricing: pricingSnapshot(lines, totals) }
+        : body.builder_config || {};
+    }
+    const { subtotal, discount, amount } = totals;
 
     const created = await this.prisma.proposal.create({
       data: {
         lead_id: leadId,
         client_id: lead.client_id || (body.client ? Number(body.client) : null),
-        title: body.title || `${lead.company_name || lead.name} Proposal`,
+        title,
         description: body.description || '',
         project_overview: body.project_overview || '',
         subtotal,
         discount,
         amount,
         status: body.status || 'draft',
-        builder_config: body.builder_config || {},
+        builder_config: builderConfig,
       },
     });
 
     // Create items
-    for (const item of itemsData) {
+    for (const item of lines) {
       await this.prisma.proposalItem.create({
         data: {
           proposal_id: created.id,
           service: item.service,
           description: item.description || '',
-          cost: Number(item.cost || 0),
+          cost: item.cost,
         },
       });
     }
@@ -192,18 +233,106 @@ export class ProposalsService {
     return this.findOne(created.id, user);
   }
 
+  /**
+   * Content of a new proposal created from a template: the latest published version of an active, non-archived
+   * template, materialized server-side (placeholders, cover from the lead, pricing merged with the request's rows).
+   * Every refusal is a 400 on `template_id` before anything is written.
+   */
+  private async materializeFromTemplate(templateId: number, user: any, body: any, lead: any, title: string) {
+    if (body.status !== undefined && body.status !== 'draft') {
+      throw new BadRequestException({ status: ['A proposal created from a template starts as a draft.'] });
+    }
+    const template = await this.prisma.proposalTemplate.findUnique({
+      where: { id: templateId },
+      select: {
+        id: true,
+        name: true,
+        service_key: true,
+        crm_services: true,
+        is_active: true,
+        archived_at: true,
+        versions: {
+          orderBy: { version_number: 'desc' },
+          take: 1,
+          select: { id: true, version_number: true, schema_version: true, content: true, content_sha256: true },
+        },
+      },
+    });
+    const refuse = (message: string) => new BadRequestException({ template_id: [message] });
+    if (!template) throw refuse('The selected template does not exist.');
+    if (template.archived_at) throw refuse('The selected template is archived and cannot be used for new proposals.');
+    if (!template.is_active) throw refuse('The selected template is not active and cannot be used for new proposals.');
+    const version = template.versions[0];
+    if (!version) throw refuse('The selected template has no published version yet.');
+    if (version.schema_version !== TEMPLATE_CONTENT_SCHEMA_VERSION) {
+      throw refuse('The selected template version uses an unsupported content schema.');
+    }
+
+    const client = lead.client_id
+      ? await this.prisma.client.findUnique({ where: { id: lead.client_id }, select: { name: true, company_name: true } })
+      : null;
+
+    // {{service_name}}: the requested service this template is mapped to, else the first requested service.
+    // Custom lead services are stored as "Other: X" and requested as "X": both sides are compared as plain names.
+    const plain = (s: string) => (s.trim().startsWith('Other: ') ? s.trim().slice('Other: '.length) : s).trim();
+    const mapped = (Array.isArray(template.crm_services) ? template.crm_services : [])
+      .filter((s): s is string => typeof s === 'string')
+      .map((s) => plain(s).toLowerCase());
+    const requested = [
+      ...(Array.isArray(body.items) ? body.items.map((i: any) => i?.service) : []),
+      ...(Array.isArray(lead.service_required) ? lead.service_required : []),
+    ]
+      .filter((s): s is string => typeof s === 'string' && !!s.trim())
+      .map(plain);
+    const serviceName = requested.find((s) => mapped.includes(s.toLowerCase())) ?? requested[0] ?? template.name;
+
+    return materializeTemplateProposal({
+      content: version.content,
+      source: {
+        template_id: template.id,
+        version_id: version.id,
+        version_number: version.version_number,
+        service_key: template.service_key,
+        template_name: template.name,
+        content_sha256: version.content_sha256,
+      },
+      proposalTitle: title,
+      clientName: lead.name || '',
+      clientCompany: lead.company_name || client?.company_name || client?.name || '',
+      leadName: lead.name || '',
+      serviceName,
+      selectedItems: body.items,
+      appliedById: typeof user?.id === 'number' ? user.id : null,
+    });
+  }
+
   async update(id: number, user: any, body: any) {
     if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify proposals.');
     }
 
-    const existing = await this.prisma.proposal.findUnique({ where: { id } });
+    const existing: any = await this.prisma.proposal.findUnique({ where: { id }, include: { items: true } });
     if (!existing) throw new NotFoundException('Proposal not found');
 
     // Validate items and totals before touching the proposal row, so a rejected request changes nothing.
     // Totals are recalculated by the server whenever the request touches items, subtotal, discount or amount;
     // whatever it does not send (items / discount) keeps the stored value.
-    const totals = touchesProposalTotals(body) ? resolveProposalTotals(body, existing) : null;
+    const hasItems = Array.isArray(body.items);
+    const lines = hasItems ? normalizeProposalItems(body.items) : null;
+    const totals = touchesProposalTotals(body)
+      ? resolveProposalTotals(lines ? { ...body, items: lines } : body, existing)
+      : null;
+
+    // content_schema and source_template are server-owned: a posted config gets the stored values back (or loses
+    // them on a legacy proposal), so it can neither forge nor drop a template reference. A template proposal's
+    // blocks are validated with the block registry, also before anything is written.
+    let postedConfig = body.builder_config;
+    if (isPlainObject(postedConfig)) {
+      postedConfig = withServerOwnedKeys(postedConfig, existing.builder_config);
+      if (isTemplateProposalConfig(postedConfig)) assertValidProposalBlocks(postedConfig);
+    } else if (postedConfig !== undefined && isTemplateProposalConfig(existing.builder_config)) {
+      throw new BadRequestException({ builder_config: ['Must be an object for a proposal created from a template.'] });
+    }
 
     const data: any = {};
     if (body.title !== undefined) data.title = body.title;
@@ -215,25 +344,44 @@ export class ProposalsService {
       data.amount = totals.amount;
     }
     if (body.status !== undefined) data.status = body.status;
-    if (body.builder_config !== undefined) data.builder_config = body.builder_config;
+
+    // builder_config.pricing always mirrors the saved rows and totals: rewritten whenever the config is saved or
+    // the pricing changes (also through the proposal modal, which sends no config), so the Builder and the PDF
+    // never see stale prices. Proposals that never had a config are left without one.
+    const baseConfig = postedConfig !== undefined ? postedConfig : existing.builder_config;
+    if (isPlainObject(baseConfig) && (postedConfig !== undefined || totals)) {
+      // Line metadata for unchanged rows: the posted config's copy when it fits the saved rows, else the stored one
+      const metaSource = [baseConfig.pricing?.items, existing.builder_config?.pricing?.items].find(
+        (m) => Array.isArray(m) && m.length === existing.items.length,
+      );
+      const pricingLines = lines ?? reconcilePricingLines(existing.items, metaSource);
+      const pricingTotals = totals ?? {
+        subtotal: Number(existing.subtotal) || 0,
+        discount: Number(existing.discount) || 0,
+        amount: Number(existing.amount) || 0,
+      };
+      data.builder_config = { ...baseConfig, pricing: pricingSnapshot(pricingLines, pricingTotals) };
+    } else if (postedConfig !== undefined) {
+      data.builder_config = postedConfig;
+    }
 
     await this.prisma.proposal.update({
       where: { id },
       data,
     });
 
-    if (body.items !== undefined && Array.isArray(body.items)) {
+    if (lines) {
       await this.prisma.proposalItem.deleteMany({
         where: { proposal_id: id },
       });
 
-      for (const item of body.items) {
+      for (const item of lines) {
         await this.prisma.proposalItem.create({
           data: {
             proposal_id: id,
             service: item.service,
             description: item.description || '',
-            cost: Number(item.cost || 0),
+            cost: item.cost,
           },
         });
       }
@@ -363,7 +511,7 @@ export class ProposalsService {
 
     const isResend = proposal.status === 'sent';
 
-    const pdfBuffer = await this.pdfService.generateProposalPdf(proposal);
+    const pdfBuffer = await this.renderPdf(proposal);
     const mailSent = await this.mailerService.sendMail({
       to: proposal.leadEmail,
       subject: `Business Proposal - ${proposal.title}`,
@@ -396,7 +544,44 @@ export class ProposalsService {
 
   async generatePdfStream(id: number, user: any, customConfig?: any): Promise<Buffer> {
     const proposal = await this.findOne(id, user);
-    return this.pdfService.generateProposalPdf(proposal, customConfig);
+    // A downloaded PDF always prices from the saved proposal (as the emailed one does): a posted layout
+    // config may change the look and sections, never the prices or the server-owned template keys.
+    const config = isPlainObject(customConfig)
+      ? { ...withServerOwnedKeys(customConfig, proposal.builder_config), pricing: (proposal.builder_config as any)?.pricing ?? {} }
+      : undefined;
+    return this.renderPdf(proposal, config);
+  }
+
+  /**
+   * The proposal PDF. Typed template content the renderer cannot render (TEMPLATE_BLOCK_ERROR, e.g. an
+   * unsupported block) is a 400 naming the problem instead of a generic 500; other failures are unchanged.
+   */
+  private async renderPdf(proposal: any, config?: any): Promise<Buffer> {
+    try {
+      return await this.pdfService.generateProposalPdf(proposal, config);
+    } catch (e) {
+      const message = String((e as any)?.message ?? '');
+      const at = message.indexOf(TEMPLATE_BLOCK_ERROR_MARKER);
+      if (at < 0) throw e;
+      const detail = message.slice(at + TEMPLATE_BLOCK_ERROR_MARKER.length).split(/\r?\n/)[0].trim();
+      throw new BadRequestException(`The proposal content cannot be rendered: ${detail}`);
+    }
+  }
+
+  /**
+   * Live preview of unsaved Builder pricing: the rows and discount in the posted config are validated and
+   * totalled by the same rules as a save (400 with the same messages), and the PDF is rendered from that result,
+   * so the preview shows exactly what saving would store.
+   */
+  private applyPreviewPricing(proposal: any, config: any) {
+    const pricing = isPlainObject(config) ? config.pricing : undefined;
+    if (!isPlainObject(pricing) || !Array.isArray(pricing.items)) return { proposal, config };
+    const lines = normalizeProposalItems(pricing.items);
+    const totals = resolveProposalTotals({ items: lines, discount: pricing.discount ?? 0 });
+    return {
+      proposal: { ...proposal, items: lines, ...totals },
+      config: { ...config, pricing: pricingSnapshot(lines, totals) },
+    };
   }
 
   async previewPdfStream(user: any, body: any): Promise<Buffer> {
@@ -424,7 +609,12 @@ export class ProposalsService {
         };
       }
 
-      return await this.pdfService.generateProposalPdf(proposal, body.builder_config || body);
+      // The server-owned template keys come from the saved proposal (none for an unsaved or legacy one), so a
+      // preview renders typed blocks only for a proposal that was created from a template
+      const posted = body.builder_config || body;
+      const config = isPlainObject(posted) ? withServerOwnedKeys(posted, proposal.builder_config) : posted;
+      const preview = this.applyPreviewPricing(proposal, config);
+      return await this.renderPdf(preview.proposal, preview.config);
     } catch (err) {
       console.error('PREVIEW_PDF_STREAM_ERROR:', err);
       throw err;

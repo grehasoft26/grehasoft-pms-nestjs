@@ -178,6 +178,50 @@ export class LeadsService {
     };
   }
 
+  /**
+   * Lead picker for proposal creation (GET /leads/proposal-options): only the fields a proposal needs (no
+   * follow-ups, assignments, notes, documents or login credentials). Non-deleted leads; super admins, sales
+   * managers and ADMIN (approved for proposal creation) see every lead, other staff only assigned ones. The
+   * lead list and every other lead route keep canSeeAllLeads (ADMIN is not added there).
+   */
+  async findProposalOptions(user: any) {
+    const where: any = { deleted_at: null };
+    if (!this.canSeeAllProposalLeadOptions(user)) {
+      where.assignments = { some: { sales_exec_id: user.id } };
+    }
+    const leads = await this.prisma.lead.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        company_name: true,
+        status: true,
+        service_required: true,
+        client_id: true,
+        client: { select: { name: true } },
+      },
+      orderBy: { id: 'desc' },
+    });
+    return leads.map((l: any) => ({
+      id: l.id,
+      name: l.name || '',
+      email: l.email || '',
+      phone: l.phone || '',
+      company_name: l.company_name || null,
+      status: l.status || 'new',
+      service_required: Array.isArray(l.service_required) ? l.service_required : [],
+      client: l.client_id,
+      client_name: l.client ? l.client.name : null,
+    }));
+  }
+
+  /** Proposal lead picker only: the lead list rule plus ADMIN (any active role). */
+  private canSeeAllProposalLeadOptions(user: any): boolean {
+    return this.canSeeAllLeads(user) || hasAnyRole(user, ['ADMIN']);
+  }
+
   /** Existing list rule: super admins and sales managers (any active role) see every lead; others only assigned ones. */
   private canSeeAllLeads(user: any): boolean {
     return hasAnyRole(user, ['SUPER_ADMIN', 'SALES_MANAGER']) || !!user?.is_superuser;

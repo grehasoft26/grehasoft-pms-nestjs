@@ -13,7 +13,7 @@ import { GenerateBackupDto } from './dto/generate-backup.dto';
 import { BackupCategory } from './enums/backup-category.enum';
 import { RestorePreviewDto } from './dto/restore-preview.dto';
 import { TriggerRestoreDto, ConflictStrategy } from './dto/trigger-restore.dto';
-import { BackupRecord, BackupType, BackupStatus } from '@prisma/client';
+import { BackupRecord, BackupType, BackupStatus, Prisma } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
@@ -32,6 +32,8 @@ const ENTITY_DISPLAY_NAMES: Record<string, string> = {
   invoice_payments: 'Invoice Payments',
   proposals: 'Proposals',
   proposal_items: 'Proposal Items',
+  proposal_templates: 'Proposal Templates',
+  proposal_template_versions: 'Proposal Template Versions',
   clients: 'Clients / CRM',
   leads: 'Leads',
   lead_assignments: 'Lead Assignments',
@@ -136,7 +138,15 @@ const SNAPSHOT_OMITTED_FIELDS: Readonly<Record<string, readonly string[]>> = {
  * workflow. DOCUMENTS has documents only, no tables; CUSTOM has nothing to restore.
  */
 const CATEGORY_RESTORE_TABLES: Readonly<Record<Exclude<BackupCategory, BackupCategory.CUSTOM>, readonly string[]>> = {
-  [BackupCategory.FINANCE]: ['invoices', 'invoice_items', 'invoice_payments', 'proposals', 'proposal_items'],
+  [BackupCategory.FINANCE]: [
+    'invoices',
+    'invoice_items',
+    'invoice_payments',
+    'proposal_templates',
+    'proposal_template_versions',
+    'proposals',
+    'proposal_items',
+  ],
   [BackupCategory.CLIENTS]: ['clients', 'leads', 'lead_assignments', 'lead_followups', 'portal_user_audit'],
   [BackupCategory.OPERATIONS]: [
     'projects',
@@ -153,6 +163,43 @@ const CATEGORY_RESTORE_TABLES: Readonly<Record<Exclude<BackupCategory, BackupCat
   [BackupCategory.HR]: ['employees', 'hr_documents'],
   [BackupCategory.DOCUMENTS]: [],
 };
+
+/**
+ * Category restore of proposal templates (FINANCE): the columns written per table. Versions are
+ * insert-if-missing only (immutable); author references to users missing in the target become NULL.
+ */
+const PROPOSAL_TEMPLATE_RESTORE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  proposal_templates: [
+    'id',
+    'name',
+    'service_key',
+    'description',
+    'crm_services',
+    'is_active',
+    'archived_at',
+    'draft_content',
+    'draft_revision',
+    'draft_updated_at',
+    'draft_updated_by_id',
+    'created_by_id',
+    'created_at',
+    'updated_at',
+  ],
+  proposal_template_versions: [
+    'id',
+    'template_id',
+    'version_number',
+    'schema_version',
+    'content',
+    'content_sha256',
+    'change_notes',
+    'published_by_id',
+    'published_at',
+  ],
+};
+const PROPOSAL_TEMPLATE_USER_COLUMNS = ['created_by_id', 'draft_updated_by_id', 'published_by_id'] as const;
+const PROPOSAL_TEMPLATE_DATE_COLUMNS = new Set(['archived_at', 'draft_updated_at', 'created_at', 'updated_at', 'published_at']);
+const PROPOSAL_TEMPLATE_JSON_COLUMNS = new Set(['crm_services', 'draft_content']);
 
 @Injectable()
 export class BackupsService {
@@ -208,6 +255,9 @@ export class BackupsService {
     'invoices',
     'invoice_items',
     'invoice_payments',
+    // Templates before their versions (FK). Proposals do not reference them: they keep their own snapshot.
+    'proposal_templates',
+    'proposal_template_versions',
     'proposals',
     'proposal_items',
     'employees',
@@ -733,6 +783,8 @@ export class BackupsService {
     const invoicePayments = await this.prisma.invoicePayment.findMany();
     const proposals = await this.prisma.proposal.findMany({ include: { items: true, client: true, lead: true } });
     const proposalItems = await this.prisma.proposalItem.findMany();
+    const proposalTemplates = await this.prisma.proposalTemplate.findMany({ orderBy: { id: 'asc' } });
+    const proposalTemplateVersions = await this.prisma.proposalTemplateVersion.findMany({ orderBy: { id: 'asc' } });
     const reminders = await this.prisma.reminder.findMany();
     const servers = await this.prisma.server.findMany();
     const domains = await this.prisma.domain.findMany();
@@ -785,6 +837,8 @@ export class BackupsService {
     this.writeJsonSnapshot(dataDir, 'invoice_payments', invoicePayments, entityCounts);
     this.writeJsonSnapshot(dataDir, 'proposals', proposals, entityCounts);
     this.writeJsonSnapshot(dataDir, 'proposal_items', proposalItems, entityCounts);
+    this.writeJsonSnapshot(dataDir, 'proposal_templates', proposalTemplates, entityCounts);
+    this.writeJsonSnapshot(dataDir, 'proposal_template_versions', proposalTemplateVersions, entityCounts);
     this.writeJsonSnapshot(dataDir, 'reminders', reminders, entityCounts);
     this.writeJsonSnapshot(dataDir, 'servers', servers, entityCounts);
     this.writeJsonSnapshot(dataDir, 'domains', domains, entityCounts);
@@ -939,16 +993,32 @@ export class BackupsService {
         ? await this.prisma.proposalItem.findMany({ where: { proposal_id: { in: proposalIds } } })
         : [];
 
+      // Proposal templates and their immutable versions: plain rows (no relations), parents first.
+      // Their user references (authors) are exported as reference users like every other user FK.
+      const proposalTemplates = await this.prisma.proposalTemplate.findMany({ orderBy: { id: 'asc' } });
+      const proposalTemplateVersions = await this.prisma.proposalTemplateVersion.findMany({ orderBy: { id: 'asc' } });
+      proposalTemplates.forEach((t) => {
+        if (t.created_by_id) userIds.add(t.created_by_id);
+        if (t.draft_updated_by_id) userIds.add(t.draft_updated_by_id);
+      });
+      proposalTemplateVersions.forEach((v) => {
+        if (v.published_by_id) userIds.add(v.published_by_id);
+      });
+
       sqlContent += `-- Category: FINANCE --\n`;
       sqlContent += this.generateTableSql('invoices', invoices);
       sqlContent += this.generateTableSql('invoice_items', invoiceItems);
       sqlContent += this.generateTableSql('invoice_payments', invoicePayments);
+      sqlContent += this.generateTableSql('proposal_templates', proposalTemplates);
+      sqlContent += this.generateTableSql('proposal_template_versions', proposalTemplateVersions);
       sqlContent += this.generateTableSql('proposals', proposals);
       sqlContent += this.generateTableSql('proposal_items', proposalItems);
 
       this.writeJsonSnapshot(dataDir, 'invoices', invoices, entityCounts);
       this.writeJsonSnapshot(dataDir, 'invoice_items', invoiceItems, entityCounts);
       this.writeJsonSnapshot(dataDir, 'invoice_payments', invoicePayments, entityCounts);
+      this.writeJsonSnapshot(dataDir, 'proposal_templates', proposalTemplates, entityCounts);
+      this.writeJsonSnapshot(dataDir, 'proposal_template_versions', proposalTemplateVersions, entityCounts);
       this.writeJsonSnapshot(dataDir, 'proposals', proposals, entityCounts);
       this.writeJsonSnapshot(dataDir, 'proposal_items', proposalItems, entityCounts);
 
@@ -2280,6 +2350,23 @@ export class BackupsService {
   }
 
   /**
+   * Snapshot row -> write data for proposal_templates / proposal_template_versions: only the table's own
+   * columns, dates parsed only in date columns (a name or note that starts with a date stays text), and
+   * JSON NULL written as a database NULL.
+   */
+  private toProposalTemplateRestoreData(table: string, row: Record<string, any>): Record<string, any> {
+    const data: Record<string, any> = {};
+    for (const column of PROPOSAL_TEMPLATE_RESTORE_COLUMNS[table]) {
+      if (!(column in row)) continue;
+      const value = row[column];
+      if (PROPOSAL_TEMPLATE_DATE_COLUMNS.has(column)) data[column] = value === null ? null : new Date(value);
+      else if (PROPOSAL_TEMPLATE_JSON_COLUMNS.has(column)) data[column] = value === null ? Prisma.DbNull : value;
+      else data[column] = value;
+    }
+    return data;
+  }
+
+  /**
    * Restores `tables` (from resolveCategoryRestore) from the backup's JSON snapshots, parents first.
    * Rows are written one at a time without a transaction, so the result counts exactly what was
    * restored, skipped and failed. Failures name the table and the Prisma error code only: database
@@ -2315,10 +2402,20 @@ export class BackupsService {
       invoices: this.prisma.invoice,
       invoice_items: this.prisma.invoiceItem,
       invoice_payments: this.prisma.invoicePayment,
+      proposal_templates: this.prisma.proposalTemplate,
+      proposal_template_versions: this.prisma.proposalTemplateVersion,
       proposals: this.prisma.proposal,
       proposal_items: this.prisma.proposalItem,
       employees: this.prisma.employee,
       hr_documents: this.prisma.hRDocument,
+    };
+
+    // Users are never restored by a category restore: an author reference to a user that does not exist in
+    // the target database is cleared (the columns are nullable, ON DELETE SET NULL) instead of failing the row.
+    const knownUsers = new Map<number, boolean>();
+    const userExists = async (id: number) => {
+      if (!knownUsers.has(id)) knownUsers.set(id, !!(await this.prisma.user.findUnique({ where: { id }, select: { id: true } })));
+      return knownUsers.get(id)!;
     };
 
     for (const table of this.categoryTopologicalTables) {
@@ -2337,13 +2434,26 @@ export class BackupsService {
       if (rows === null) continue; // not in this backup
       result.restored_tables.push(table);
 
+      const isTemplateTable = table in PROPOSAL_TEMPLATE_RESTORE_COLUMNS;
       for (const row of rows) {
         result.attempted++;
-        const data = this.toCategoryRestoreData(row);
+        const data = isTemplateTable ? this.toProposalTemplateRestoreData(table, row) : this.toCategoryRestoreData(row);
 
         try {
+          if (isTemplateTable) {
+            for (const key of PROPOSAL_TEMPLATE_USER_COLUMNS) {
+              if (typeof data[key] === 'number' && !(await userExists(data[key]))) data[key] = null;
+            }
+          }
           const existing = await delegate.findUnique({ where: { id: data.id } });
-          if (existing) {
+          if (existing && table === 'proposal_template_versions') {
+            // Published versions are immutable: never overwritten, even with UPSERT. Different content under the
+            // same id is a conflict, reported (ids only) and skipped.
+            if (existing.content_sha256 !== data.content_sha256) {
+              this.logger.warn(`Category restore: proposal_template_versions row #${Number(data.id) || '?'} differs from the existing version; kept the existing one.`);
+            }
+            result.skipped++;
+          } else if (existing) {
             if (strategy === 'UPSERT') {
               await delegate.update({ where: { id: data.id }, data });
               result.restored++;

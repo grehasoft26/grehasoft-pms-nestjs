@@ -48,6 +48,12 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
   { id: 'MANAGE_LEADS', label: 'Manage leads', category: 'Clients & Sales', description: 'Create, edit, assign and follow up leads.' },
   { id: 'VIEW_PROPOSALS', label: 'View proposals', category: 'Clients & Sales', description: 'See proposals.' },
   { id: 'MANAGE_PROPOSALS', label: 'Manage proposals', category: 'Clients & Sales', description: 'Create, edit and send proposals.' },
+  {
+    id: 'MANAGE_PROPOSAL_TEMPLATES',
+    label: 'Manage proposal templates',
+    category: 'Clients & Sales',
+    description: 'Create, edit, publish, activate and archive company-wide proposal templates.',
+  },
 
   { id: 'VIEW_INVOICES', label: 'View invoices', category: 'Finance', description: 'See invoices and invoice templates.' },
   { id: 'MANAGE_INVOICES', label: 'Manage invoices', category: 'Finance', description: 'Create and edit invoices and invoice templates.' },
@@ -125,6 +131,29 @@ export const credentialPermissionsIn = (permissions: unknown): string[] =>
  */
 export const INVOICE_READ_PERMISSIONS = ['MANAGE_INVOICES', 'VIEW_INVOICES', 'VIEW_LEADS'] as const;
 export const INVOICE_WRITE_PERMISSIONS = ['MANAGE_INVOICES'] as const;
+
+/**
+ * Proposal access (Proposal Builder Phase 0).
+ * - Read (list, details, PDF download): VIEW_PROPOSALS, MANAGE_PROPOSALS or VIEW_LEADS.
+ * - Write (create, edit, delete, live preview, send, convert to project): MANAGE_PROPOSALS or VIEW_LEADS.
+ * VIEW_LEADS is LEGACY here: every proposal route was gated on it (reads on login only), so roles that hold it
+ * keep working until production roles are migrated to the proposal permissions; then remove it from both lists.
+ * CLIENT users reach only the list, details and PDF download (@ClientAccess), scoped to their own client's
+ * proposals that are not drafts (ProposalsService).
+ */
+export const PROPOSAL_LEGACY_PERMISSION = 'VIEW_LEADS';
+export const PROPOSAL_READ_PERMISSIONS = ['VIEW_PROPOSALS', 'MANAGE_PROPOSALS', PROPOSAL_LEGACY_PERMISSION] as const;
+export const PROPOSAL_WRITE_PERMISSIONS = ['MANAGE_PROPOSALS', PROPOSAL_LEGACY_PERMISSION] as const;
+
+/**
+ * Proposal templates (Proposal Template Management).
+ * - Management (list, read drafts and versions, edit, publish, activate, archive, delete): MANAGE_PROPOSAL_TEMPLATES only.
+ *   MANAGE_PROPOSALS is deliberately not enough: SALES_MANAGER holds it and must not rewrite company-wide templates.
+ * - Active template options and service lookup (no content): proposal writers or template managers.
+ * No route is client-accessible.
+ */
+export const PROPOSAL_TEMPLATE_MANAGE_PERMISSION = 'MANAGE_PROPOSAL_TEMPLATES';
+export const PROPOSAL_TEMPLATE_OPTION_PERMISSIONS = [...PROPOSAL_WRITE_PERMISSIONS, PROPOSAL_TEMPLATE_MANAGE_PERMISSION] as const;
 
 /** Invoice templates and their services: every read and write needs MANAGE_INVOICES (no read-only alternative). */
 export const INVOICE_TEMPLATE_PERMISSION = 'MANAGE_INVOICES';
