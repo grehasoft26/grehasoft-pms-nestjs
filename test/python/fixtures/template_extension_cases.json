@@ -1,0 +1,1626 @@
+{
+  "_comment": "Shared cases for the template content extensions (structured text, heading styles, TABLE, pricing display options, cover design, PACKAGE). Loaded by src/modules/proposal-templates/template-content.extensions.spec.ts (TypeScript validator) and test/python/test_template_extensions.py (PDF renderer): both must give the same result. path null = valid.",
+  "structured_markup": [
+    {
+      "kind": "document",
+      "text": "<p>Plain <b>bold</b> <i>it</i> <u>u</u> <strong>s</strong> <em>e</em><br/>line</p>",
+      "problem": null
+    },
+    {
+      "kind": "document",
+      "text": "<h1>T</h1><h2>T</h2><h3>T</h3><h4>T</h4><h5>T</h5><h6>T</h6><div>d</div>",
+      "problem": null
+    },
+    {
+      "kind": "document",
+      "text": "<ul><li>a<ul><li>b<ol><li>c</li></ol></li></ul></li></ul>",
+      "problem": null
+    },
+    {
+      "kind": "document",
+      "text": "loose text <b>top</b><br>more",
+      "problem": null
+    },
+    {
+      "kind": "document",
+      "text": "<ol><li><b>Bold item:</b> rest</li><li>two<br/>lines</li></ol>",
+      "problem": null
+    },
+    {
+      "kind": "body",
+      "text": "<p>Intro</p><ul><li>x</li></ul><p>Outro <b>b</b></p>",
+      "problem": null
+    },
+    {
+      "kind": "cell",
+      "text": "<ul><li>cell item</li></ul>",
+      "problem": null
+    },
+    {
+      "kind": "document",
+      "text": "",
+      "problem": null
+    },
+    {
+      "kind": "document",
+      "text": "<ul><li>a<ul><li>b<ul><li>c<ul><li>d</li></ul></li></ul></li></ul></li></ul>",
+      "problem": "Lists can be nested at most 3 levels deep."
+    },
+    {
+      "kind": "document",
+      "text": "<li>orphan</li>",
+      "problem": "<li> must be inside <ul> or <ol>."
+    },
+    {
+      "kind": "document",
+      "text": "<ul>loose<li>a</li></ul>",
+      "problem": "Text in a list must be inside <li>."
+    },
+    {
+      "kind": "document",
+      "text": "<ul><p>x</p></ul>",
+      "problem": "Only <li> can be inside a list."
+    },
+    {
+      "kind": "document",
+      "text": "<ul><br/><li>a</li></ul>",
+      "problem": "Only <li> can be inside a list."
+    },
+    {
+      "kind": "document",
+      "text": "<p><ul><li>a</li></ul></p>",
+      "problem": "A list can only be placed at the top level or inside <li>."
+    },
+    {
+      "kind": "document",
+      "text": "<b><ul><li>a</li></ul></b>",
+      "problem": "A list can only be placed at the top level or inside <li>."
+    },
+    {
+      "kind": "document",
+      "text": "<ul><li><p>a</p></li></ul>",
+      "problem": "<p> can only be used at the top level."
+    },
+    {
+      "kind": "document",
+      "text": "<p>a<b>b</p></b>",
+      "problem": "Tags are not properly nested or closed (</p>)."
+    },
+    {
+      "kind": "document",
+      "text": "<p>unclosed",
+      "problem": "<p> is not closed."
+    },
+    {
+      "kind": "document",
+      "text": "</p>",
+      "problem": "Tags are not properly nested or closed (</p>)."
+    },
+    {
+      "kind": "document",
+      "text": "<p class=\"x\">a</p>",
+      "problem": "Tags cannot have attributes (<p>)."
+    },
+    {
+      "kind": "document",
+      "text": "<script>x</script>",
+      "problem": "The <script> tag is not allowed. Allowed: b, i, u, strong, em, br, p, div, ul, ol, li, h1, h2, h3, h4, h5, h6."
+    },
+    {
+      "kind": "document",
+      "text": "<!-- c -->",
+      "problem": "Comments and declarations are not allowed."
+    },
+    {
+      "kind": "document",
+      "text": "<p/>",
+      "problem": "Only <br/> can be self-closing (<p/>)."
+    },
+    {
+      "kind": "document",
+      "text": "a</br>b",
+      "problem": "Use <br/> for a line break."
+    },
+    {
+      "kind": "body",
+      "text": "<h2>No headings</h2>",
+      "problem": "The <h2> tag is not allowed. Allowed: b, i, u, strong, em, br, p, div, ul, ol, li."
+    },
+    {
+      "kind": "cell",
+      "text": "<h1>x</h1>",
+      "problem": "The <h1> tag is not allowed. Allowed: b, i, u, strong, em, br, p, div, ul, ol, li."
+    }
+  ],
+  "blocks": [
+    {
+      "name": "heading style fields",
+      "block": {
+        "type": "TEXT",
+        "title": "T",
+        "title_color": "#FF0000",
+        "title_underline": true,
+        "title_level": 3,
+        "data": {
+          "text": "x"
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "title_color not hex",
+      "block": {
+        "type": "TEXT",
+        "title": "T",
+        "title_color": "red",
+        "data": {
+          "text": "x"
+        }
+      },
+      "path": "blocks.b_x.title_color"
+    },
+    {
+      "name": "title_color short hex",
+      "block": {
+        "type": "TEXT",
+        "title": "T",
+        "title_color": "#FFF",
+        "data": {
+          "text": "x"
+        }
+      },
+      "path": "blocks.b_x.title_color"
+    },
+    {
+      "name": "title_underline not bool",
+      "block": {
+        "type": "TEXT",
+        "title": "T",
+        "title_underline": "yes",
+        "data": {
+          "text": "x"
+        }
+      },
+      "path": "blocks.b_x.title_underline"
+    },
+    {
+      "name": "title_level 4",
+      "block": {
+        "type": "TEXT",
+        "title": "T",
+        "title_level": 4,
+        "data": {
+          "text": "x"
+        }
+      },
+      "path": "blocks.b_x.title_level"
+    },
+    {
+      "name": "title_level bool",
+      "block": {
+        "type": "TEXT",
+        "title": "T",
+        "title_level": true,
+        "data": {
+          "text": "x"
+        }
+      },
+      "path": "blocks.b_x.title_level"
+    },
+    {
+      "name": "structured rich text",
+      "block": {
+        "type": "RICH_TEXT",
+        "title": "T",
+        "data": {
+          "html": "<h3>H</h3><ul><li>a</li></ul>",
+          "format": "structured",
+          "heading_color": "#006CC0",
+          "heading_underline": true,
+          "text_color": "#001C5C"
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "classic rich text keeps ul out",
+      "block": {
+        "type": "RICH_TEXT",
+        "title": "T",
+        "data": {
+          "html": "<p>x</p>"
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "unknown format",
+      "block": {
+        "type": "RICH_TEXT",
+        "title": "T",
+        "data": {
+          "html": "<p>x</p>",
+          "format": "markdown"
+        }
+      },
+      "path": "blocks.b_x.data.format"
+    },
+    {
+      "name": "colours need structured",
+      "block": {
+        "type": "RICH_TEXT",
+        "title": "T",
+        "data": {
+          "html": "<p>x</p>",
+          "heading_color": "#000000"
+        }
+      },
+      "path": "blocks.b_x.data.heading_color"
+    },
+    {
+      "name": "structured rich text bad nesting",
+      "block": {
+        "type": "RICH_TEXT",
+        "title": "T",
+        "data": {
+          "html": "<li>x</li>",
+          "format": "structured"
+        }
+      },
+      "path": "blocks.b_x.data.html"
+    },
+    {
+      "name": "structured text_color not hex",
+      "block": {
+        "type": "RICH_TEXT",
+        "title": "T",
+        "data": {
+          "html": "<p>x</p>",
+          "format": "structured",
+          "text_color": "#12345G"
+        }
+      },
+      "path": "blocks.b_x.data.text_color"
+    },
+    {
+      "name": "structured terms untitled",
+      "block": {
+        "type": "TERMS_LIST",
+        "title": "T",
+        "data": {
+          "format": "structured",
+          "numbered": true,
+          "clauses": [
+            {
+              "body": "<p>a</p>"
+            },
+            {
+              "title": "Titled",
+              "body": "<ul><li>b<ul><li>c</li></ul></li></ul>"
+            }
+          ],
+          "closing": {
+            "heading": "Bye",
+            "signatory_html": "<p><b>Me</b><br/>Co</p>",
+            "show_date": true,
+            "show_place": true
+          }
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "structured terms body heading",
+      "block": {
+        "type": "TERMS_LIST",
+        "title": "T",
+        "data": {
+          "format": "structured",
+          "numbered": true,
+          "clauses": [
+            {
+              "title": "A",
+              "body": "<h2>x</h2>"
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.clauses[0].body"
+    },
+    {
+      "name": "structured terms signatory nesting",
+      "block": {
+        "type": "TERMS_LIST",
+        "title": "T",
+        "data": {
+          "format": "structured",
+          "numbered": true,
+          "clauses": [
+            {
+              "title": "A",
+              "body": "<p>x</p>"
+            }
+          ],
+          "closing": {
+            "signatory_html": "<li>x</li>"
+          }
+        }
+      },
+      "path": "blocks.b_x.data.closing.signatory_html"
+    },
+    {
+      "name": "show_place not bool",
+      "block": {
+        "type": "TERMS_LIST",
+        "title": "T",
+        "data": {
+          "numbered": true,
+          "clauses": [
+            {
+              "title": "A",
+              "body": "x"
+            }
+          ],
+          "closing": {
+            "show_place": 1
+          }
+        }
+      },
+      "path": "blocks.b_x.data.closing.show_place"
+    },
+    {
+      "name": "pricing display options",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "labels": {
+            "service": "Service",
+            "description": "Description",
+            "tax": "GST",
+            "cost": "Cost (INR)",
+            "subtotal": "Total Estimated Cost",
+            "discount": "Less",
+            "grand_total": "Grand Total"
+          },
+          "hide_zero_discount": true,
+          "currency": "₹",
+          "amount_format": "plain",
+          "table_style": "document",
+          "span_empty_description": true
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "pricing unknown label",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "labels": {
+            "total": "x"
+          }
+        }
+      },
+      "path": "blocks.b_x.data.labels.total"
+    },
+    {
+      "name": "pricing label too long",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "labels": {
+            "subtotal": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      },
+      "path": "blocks.b_x.data.labels.subtotal"
+    },
+    {
+      "name": "pricing currency",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "currency": "USD"
+        }
+      },
+      "path": "blocks.b_x.data.currency"
+    },
+    {
+      "name": "pricing amount_format",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "amount_format": "words"
+        }
+      },
+      "path": "blocks.b_x.data.amount_format"
+    },
+    {
+      "name": "pricing table_style",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "table_style": "fancy"
+        }
+      },
+      "path": "blocks.b_x.data.table_style"
+    },
+    {
+      "name": "pricing hide_zero_discount",
+      "block": {
+        "type": "PRICING_TABLE",
+        "title": "T",
+        "data": {
+          "show_line_detail": false,
+          "show_tax_column": false,
+          "hide_zero_discount": "true"
+        }
+      },
+      "path": "blocks.b_x.data.hide_zero_discount"
+    },
+    {
+      "name": "table full",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "label": "<b>A</b>",
+              "width": 50,
+              "align": "left"
+            },
+            {
+              "label": "B",
+              "width": 30,
+              "align": "center"
+            },
+            {
+              "label": "C",
+              "width": 20,
+              "align": "right"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a",
+                "<ul><li>b</li></ul>",
+                "c"
+              ]
+            },
+            {
+              "cells": [
+                "spans two",
+                "x"
+              ],
+              "span": 2
+            },
+            {
+              "cells": [
+                "Total",
+                "",
+                "₹ 1"
+              ],
+              "total": true
+            },
+            {
+              "cells": [
+                "full width"
+              ],
+              "span": 3
+            }
+          ],
+          "show_header": true,
+          "header_style": "bold",
+          "header_align": "center",
+          "border": "double",
+          "text_color": "#7030A0",
+          "header_color": "#7030A0"
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "table minimal",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "label": "A"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ]
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "table too many columns",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {}
+          ],
+          "rows": []
+        }
+      },
+      "path": "blocks.b_x.data.columns"
+    },
+    {
+      "name": "table width not integer",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "width": 50.5
+            },
+            {
+              "width": 49
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.columns[0].width"
+    },
+    {
+      "name": "table width too small",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "width": 4
+            },
+            {
+              "width": 50
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.columns[0].width"
+    },
+    {
+      "name": "table widths partial",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "width": 50
+            },
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.columns"
+    },
+    {
+      "name": "table widths over 100",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "width": 60
+            },
+            {
+              "width": 50
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.columns"
+    },
+    {
+      "name": "table align",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "align": "justify"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.columns[0].align"
+    },
+    {
+      "name": "table column unknown key",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {
+              "color": "#000000"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.columns[0].color"
+    },
+    {
+      "name": "table cell count",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {},
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].cells"
+    },
+    {
+      "name": "table span cell count",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {},
+            {},
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a",
+                "b",
+                "c"
+              ],
+              "span": 2
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].cells"
+    },
+    {
+      "name": "table span too wide",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {},
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ],
+              "span": 3
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].span"
+    },
+    {
+      "name": "table span zero",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ],
+              "span": 0
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].span"
+    },
+    {
+      "name": "table total not bool",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ],
+              "total": "yes"
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].total"
+    },
+    {
+      "name": "table cell not text",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                5
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].cells[0]"
+    },
+    {
+      "name": "table cell bad markup",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "<ul><li>a</ul>"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].cells[0]"
+    },
+    {
+      "name": "table cell heading",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "<h2>x</h2>"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].cells[0]"
+    },
+    {
+      "name": "table row unknown key",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ],
+              "amount": 5
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.rows[0].amount"
+    },
+    {
+      "name": "table border",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ],
+          "border": "thick"
+        }
+      },
+      "path": "blocks.b_x.data.border"
+    },
+    {
+      "name": "table header_style",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ],
+          "header_style": "loud"
+        }
+      },
+      "path": "blocks.b_x.data.header_style"
+    },
+    {
+      "name": "table text_color",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ],
+          "text_color": "purple"
+        }
+      },
+      "path": "blocks.b_x.data.text_color"
+    },
+    {
+      "name": "table show_header",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ],
+          "show_header": "no"
+        }
+      },
+      "path": "blocks.b_x.data.show_header"
+    },
+    {
+      "name": "table rows not list",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": "a"
+        }
+      },
+      "path": "blocks.b_x.data.rows"
+    },
+    {
+      "name": "table no layouts",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "layout": "grid",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ]
+        }
+      },
+      "path": "blocks.b_x.layout"
+    },
+    {
+      "name": "table unknown data key",
+      "block": {
+        "type": "TABLE",
+        "title": "T",
+        "data": {
+          "columns": [
+            {}
+          ],
+          "rows": [
+            {
+              "cells": [
+                "a"
+              ]
+            }
+          ],
+          "sum": true
+        }
+      },
+      "path": "blocks.b_x.data.sum"
+    },
+    {
+      "name": "package: all fields",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables_heading": "Deliverables",
+          "description": "For a new brand.",
+          "deliverables": [
+            "Custom logo concepts (2–3 options)",
+            "Logo revisions"
+          ],
+          "price": "₹5000",
+          "working_days": "4–7 working days"
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "package: only deliverables and price",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹1"
+        }
+      },
+      "path": null
+    },
+    {
+      "name": "package: price required",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ]
+        }
+      },
+      "path": "blocks.b_x.data.price"
+    },
+    {
+      "name": "package: price must be text",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": 5000
+        }
+      },
+      "path": "blocks.b_x.data.price"
+    },
+    {
+      "name": "package: price too long",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹"
+        }
+      },
+      "path": "blocks.b_x.data.price"
+    },
+    {
+      "name": "package: deliverables must be a list",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": "x",
+          "price": "₹1"
+        }
+      },
+      "path": "blocks.b_x.data.deliverables"
+    },
+    {
+      "name": "package: at most 30 deliverables",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x",
+            "x"
+          ],
+          "price": "₹1"
+        }
+      },
+      "path": "blocks.b_x.data.deliverables"
+    },
+    {
+      "name": "package: deliverable must be text",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            5
+          ],
+          "price": "₹1"
+        }
+      },
+      "path": "blocks.b_x.data.deliverables[0]"
+    },
+    {
+      "name": "package: deliverable too long",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          "price": "₹1"
+        }
+      },
+      "path": "blocks.b_x.data.deliverables[0]"
+    },
+    {
+      "name": "package: working days too long",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹1",
+          "working_days": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      },
+      "path": "blocks.b_x.data.working_days"
+    },
+    {
+      "name": "package: deliverables heading too long",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹1",
+          "deliverables_heading": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"
+        }
+      },
+      "path": "blocks.b_x.data.deliverables_heading"
+    },
+    {
+      "name": "package: description too long",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹1",
+          "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      },
+      "path": "blocks.b_x.data.description"
+    },
+    {
+      "name": "package: unknown data key",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹1",
+          "cost": 5000
+        }
+      },
+      "path": "blocks.b_x.data.cost"
+    },
+    {
+      "name": "package: no layouts",
+      "block": {
+        "type": "PACKAGE",
+        "title": "1. Logo Design Package",
+        "data": {
+          "deliverables": [
+            "x"
+          ],
+          "price": "₹1"
+        },
+        "layout": "cards"
+      },
+      "path": "blocks.b_x.layout"
+    }
+  ],
+  "cover_designs": [
+    {
+      "name": "full design",
+      "design": {
+        "title": "Line one\nLine two {{client_company}}",
+        "title_color": "#00AC50",
+        "title_underline": true,
+        "label_color": "#404040",
+        "label_underline": false,
+        "prepared_for": [
+          {
+            "text": "<b>{{client_company}}</b>",
+            "size": "large",
+            "color": "#001C5C"
+          },
+          {
+            "text": "REGIONAL OFFICE",
+            "size": "large"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "<b>GREHASOFT,</b>",
+            "size": "medium",
+            "color": "#0450F4"
+          },
+          {
+            "text": "Website: www.grehasoft.com",
+            "size": "small"
+          }
+        ],
+        "date_format": "DD-MM-YYYY",
+        "date_color": "#0450F4"
+      },
+      "path": null
+    },
+    {
+      "name": "minimal design",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": null
+    },
+    {
+      "name": "unknown key",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ],
+        "logo": "x"
+      },
+      "path": "cover_page.design.logo"
+    },
+    {
+      "name": "title missing",
+      "design": {
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.title"
+    },
+    {
+      "name": "title too long",
+      "design": {
+        "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.title"
+    },
+    {
+      "name": "title colour",
+      "design": {
+        "title": "T",
+        "title_color": "green",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.title_color"
+    },
+    {
+      "name": "underline not bool",
+      "design": {
+        "title": "T",
+        "title_underline": 0,
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.title_underline"
+    },
+    {
+      "name": "prepared_for not list",
+      "design": {
+        "title": "T",
+        "prepared_for": "A",
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_for"
+    },
+    {
+      "name": "too many lines",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "1"
+          },
+          {
+            "text": "2"
+          },
+          {
+            "text": "3"
+          },
+          {
+            "text": "4"
+          },
+          {
+            "text": "5"
+          },
+          {
+            "text": "6"
+          },
+          {
+            "text": "7"
+          },
+          {
+            "text": "8"
+          },
+          {
+            "text": "9"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_by"
+    },
+    {
+      "name": "line text missing",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "size": "large"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_for[0].text"
+    },
+    {
+      "name": "line text too long",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_for[0].text"
+    },
+    {
+      "name": "line size",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A",
+            "size": "huge"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_for[0].size"
+    },
+    {
+      "name": "line colour",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B",
+            "color": "#GGGGGG"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_by[0].color"
+    },
+    {
+      "name": "line unknown key",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A",
+            "bold": true
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ]
+      },
+      "path": "cover_page.design.prepared_for[0].bold"
+    },
+    {
+      "name": "date format",
+      "design": {
+        "title": "T",
+        "prepared_for": [
+          {
+            "text": "A"
+          }
+        ],
+        "prepared_by": [
+          {
+            "text": "B"
+          }
+        ],
+        "date_format": "MM/DD/YYYY"
+      },
+      "path": "cover_page.design.date_format"
+    }
+  ],
+  "heading_styles": [
+    {
+      "value": {
+        "color": "#0450F4",
+        "underline": true
+      },
+      "path": null
+    },
+    {
+      "value": {},
+      "path": null
+    },
+    {
+      "value": {
+        "color": "blue"
+      },
+      "path": "heading_style.color"
+    },
+    {
+      "value": {
+        "underline": "yes"
+      },
+      "path": "heading_style.underline"
+    },
+    {
+      "value": {
+        "size": 3
+      },
+      "path": "heading_style.size"
+    }
+  ]
+}
