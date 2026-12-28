@@ -441,6 +441,10 @@ model User {
   created_expenses         Expense[]            @relation("CreatedExpenses")
   user_expenses            Expense[]            @relation("UserExpenses")
 
+  proposal_templates_created           ProposalTemplate[]        @relation("ProposalTemplateCreatedBy")
+  proposal_templates_draft_updated     ProposalTemplate[]        @relation("ProposalTemplateDraftUpdatedBy")
+  proposal_template_versions_published ProposalTemplateVersion[] @relation("ProposalTemplateVersionPublishedBy")
+
   @@map("users")
 }
 
@@ -1092,6 +1096,59 @@ model ProposalItem {
   proposal Proposal @relation(fields: [proposal_id], references: [id], onDelete: Cascade)
 
   @@map("proposal_items")
+}
+
+/// Admin-managed proposal template for one service (Proposal Template Management).
+/// The single editable draft lives here; published content lives in immutable ProposalTemplateVersion rows.
+/// The version offered for new proposals is the one with the highest version_number.
+model ProposalTemplate {
+  id                  Int       @id @default(autoincrement())
+  name                String    @unique @db.VarChar(150)
+  /// Stable slug; immutable after the first publish (it is copied into proposal snapshots)
+  service_key         String    @unique @db.VarChar(80)
+  description         String?   @db.Text
+  /// CRM service values (leads.service_required) this template is suggested for; validated by the service
+  crm_services        Json?
+  is_active           Boolean   @default(false)
+  archived_at         DateTime? @db.DateTime(3)
+  /// Pending changes (same schema as versions.content); NULL = nothing pending
+  draft_content       Json?
+  /// Optimistic concurrency for draft saves and publish
+  draft_revision      Int       @default(0)
+  draft_updated_at    DateTime? @db.DateTime(3)
+  draft_updated_by_id Int?
+  created_by_id       Int?
+  created_at          DateTime  @default(now()) @db.DateTime(3)
+  updated_at          DateTime  @updatedAt @db.DateTime(3)
+
+  draft_updated_by User?                     @relation("ProposalTemplateDraftUpdatedBy", fields: [draft_updated_by_id], references: [id], onDelete: SetNull)
+  created_by       User?                     @relation("ProposalTemplateCreatedBy", fields: [created_by_id], references: [id], onDelete: SetNull)
+  versions         ProposalTemplateVersion[]
+
+  @@index([is_active, archived_at])
+  @@index([draft_updated_by_id])
+  @@index([created_by_id])
+  @@map("proposal_templates")
+}
+
+/// Published template content. Never updated or deleted by the application (immutable).
+model ProposalTemplateVersion {
+  id              Int      @id @default(autoincrement())
+  template_id     Int
+  version_number  Int
+  schema_version  Int      @default(1) @db.SmallInt
+  content         Json
+  content_sha256  String   @db.Char(64)
+  change_notes    String?  @db.VarChar(500)
+  published_by_id Int?
+  published_at    DateTime @default(now()) @db.DateTime(3)
+
+  template     ProposalTemplate @relation(fields: [template_id], references: [id], onDelete: Restrict)
+  published_by User?            @relation("ProposalTemplateVersionPublishedBy", fields: [published_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([template_id, version_number])
+  @@index([published_by_id])
+  @@map("proposal_template_versions")
 }
 
 model Reminder {
