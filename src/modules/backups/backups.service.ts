@@ -53,6 +53,7 @@ const ENTITY_DISPLAY_NAMES: Record<string, string> = {
   global_activity_logs: 'Global Activity Logs',
   employees: 'Employees',
   hr_documents: 'HR Documents',
+  holidays: 'Holidays',
   users: 'Team Members',
   user_roles: 'User Role Assignments',
   roles: 'Roles & Permissions',
@@ -160,7 +161,7 @@ const CATEGORY_RESTORE_TABLES: Readonly<Record<Exclude<BackupCategory, BackupCat
     'task_reviews',
     'task_comments',
   ],
-  [BackupCategory.HR]: ['employees', 'hr_documents'],
+  [BackupCategory.HR]: ['employees', 'hr_documents', 'holidays'],
   [BackupCategory.DOCUMENTS]: [],
 };
 
@@ -200,6 +201,28 @@ const PROPOSAL_TEMPLATE_RESTORE_COLUMNS: Readonly<Record<string, readonly string
 const PROPOSAL_TEMPLATE_USER_COLUMNS = ['created_by_id', 'draft_updated_by_id', 'published_by_id'] as const;
 const PROPOSAL_TEMPLATE_DATE_COLUMNS = new Set(['archived_at', 'draft_updated_at', 'created_at', 'updated_at', 'published_at']);
 const PROPOSAL_TEMPLATE_JSON_COLUMNS = new Set(['crm_services', 'draft_content']);
+
+/**
+ * Category restore of holidays (HR): the columns written. active_date is restored as backed up (it equals
+ * holiday_date for an active holiday and is NULL for a soft-deleted one; holidays_active_date_check enforces this).
+ * created_by / updated_by referencing a user missing in the target become NULL (nullable, ON DELETE SET NULL).
+ * A row whose date is already taken by a different active holiday in the target fails (unique active_date) and is
+ * reported like any other failed row.
+ */
+const HOLIDAY_RESTORE_COLUMNS: readonly string[] = [
+  'id',
+  'holiday_date',
+  'active_date',
+  'name',
+  'description',
+  'created_by_id',
+  'updated_by_id',
+  'created_at',
+  'updated_at',
+  'deleted_at',
+];
+const HOLIDAY_USER_COLUMNS = ['created_by_id', 'updated_by_id'] as const;
+const HOLIDAY_DATE_COLUMNS = new Set(['holiday_date', 'active_date', 'created_at', 'updated_at', 'deleted_at']);
 
 @Injectable()
 export class BackupsService {
@@ -262,6 +285,8 @@ export class BackupsService {
     'proposal_items',
     'employees',
     'hr_documents',
+    // No dependency on other restored tables (only user references, cleared when the user is missing)
+    'holidays',
   ];
 
   constructor(
@@ -792,6 +817,7 @@ export class BackupsService {
     const websiteCredentials = await this.prisma.websiteCredential.findMany();
     const employees = await this.prisma.employee.findMany();
     const hrDocs = await this.prisma.hRDocument.findMany({ include: { employee: { include: { user: true } } } });
+    const holidays = await this.prisma.holiday.findMany({ orderBy: { id: 'asc' } });
     const trackingProfiles = await this.prisma.trackingUserProfile.findMany();
     const workSessions = await this.prisma.workSession.findMany();
     const trackingActivityLogs = await this.prisma.trackingActivityLog.findMany();
@@ -848,6 +874,8 @@ export class BackupsService {
     this.writeJsonSnapshot(dataDir, 'website_credentials', websiteCredentials, entityCounts);
     this.writeJsonSnapshot(dataDir, 'employees', employees, entityCounts);
     this.writeJsonSnapshot(dataDir, 'hr_documents', hrDocs, entityCounts);
+    // Includes soft-deleted holidays (history)
+    this.writeJsonSnapshot(dataDir, 'holidays', holidays, entityCounts);
     this.writeJsonSnapshot(dataDir, 'tracking_user_profile', trackingProfiles, entityCounts);
     this.writeJsonSnapshot(dataDir, 'tracking_work_session', workSessions, entityCounts);
     this.writeJsonSnapshot(dataDir, 'tracking_activity_log', trackingActivityLogs, entityCounts);
@@ -1225,12 +1253,21 @@ export class BackupsService {
         if (hrd.pdf_file) referencedMediaPaths.add(hrd.pdf_file);
       });
 
+      // Holidays (all, including soft-deleted ones: history). Their author user ids are exported as reference users.
+      const holidays = await this.prisma.holiday.findMany({ orderBy: { id: 'asc' } });
+      holidays.forEach((h) => {
+        if (h.created_by_id) userIds.add(h.created_by_id);
+        if (h.updated_by_id) userIds.add(h.updated_by_id);
+      });
+
       sqlContent += `-- Category: HR --\n`;
       sqlContent += this.generateTableSql('employees', employees);
       sqlContent += this.generateTableSql('hr_documents', hrDocs);
+      sqlContent += this.generateTableSql('holidays', holidays);
 
       this.writeJsonSnapshot(dataDir, 'employees', employees, entityCounts);
       this.writeJsonSnapshot(dataDir, 'hr_documents', hrDocs, entityCounts);
+      this.writeJsonSnapshot(dataDir, 'holidays', holidays, entityCounts);
 
       mediaIncluded.push('./media/hr_documents/');
 
@@ -2368,6 +2405,17 @@ export class BackupsService {
     return data;
   }
 
+  /** Snapshot row -> write data for holidays: only the table's own columns, dates parsed in date columns only. */
+  private toHolidayRestoreData(row: Record<string, any>): Record<string, any> {
+    const data: Record<string, any> = {};
+    for (const column of HOLIDAY_RESTORE_COLUMNS) {
+      if (!(column in row)) continue;
+      const value = row[column];
+      data[column] = HOLIDAY_DATE_COLUMNS.has(column) && value !== null ? new Date(value) : value;
+    }
+    return data;
+  }
+
   /**
    * Restores `tables` (from resolveCategoryRestore) from the backup's JSON snapshots, parents first.
    * Rows are written one at a time without a transaction, so the result counts exactly what was
@@ -2410,6 +2458,7 @@ export class BackupsService {
       proposal_items: this.prisma.proposalItem,
       employees: this.prisma.employee,
       hr_documents: this.prisma.hRDocument,
+      holidays: this.prisma.holiday,
     };
 
     // Users are never restored by a category restore: an author reference to a user that does not exist in
@@ -2437,13 +2486,18 @@ export class BackupsService {
       result.restored_tables.push(table);
 
       const isTemplateTable = table in PROPOSAL_TEMPLATE_RESTORE_COLUMNS;
+      const isHolidayTable = table === 'holidays';
       for (const row of rows) {
         result.attempted++;
-        const data = isTemplateTable ? this.toProposalTemplateRestoreData(table, row) : this.toCategoryRestoreData(row);
+        const data = isTemplateTable
+          ? this.toProposalTemplateRestoreData(table, row)
+          : isHolidayTable
+            ? this.toHolidayRestoreData(row)
+            : this.toCategoryRestoreData(row);
 
         try {
-          if (isTemplateTable) {
-            for (const key of PROPOSAL_TEMPLATE_USER_COLUMNS) {
+          if (isTemplateTable || isHolidayTable) {
+            for (const key of isTemplateTable ? PROPOSAL_TEMPLATE_USER_COLUMNS : HOLIDAY_USER_COLUMNS) {
               if (typeof data[key] === 'number' && !(await userExists(data[key]))) data[key] = null;
             }
           }

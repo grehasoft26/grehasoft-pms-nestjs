@@ -20,7 +20,7 @@ const MODELS = [
   'role', 'department', 'user', 'taskType', 'client', 'lead', 'leadAssignment', 'leadFollowup', 'portalUserAudit',
   'project', 'milestone', 'projectMember', 'projectActivityLog', 'task', 'taskAssignment', 'taskProgress', 'taskFile',
   'taskReview', 'taskComment', 'invoice', 'invoiceItem', 'invoicePayment', 'proposal', 'proposalItem', 'employee', 'hRDocument',
-  'proposalTemplate', 'proposalTemplateVersion',
+  'proposalTemplate', 'proposalTemplateVersion', 'holiday',
 ] as const;
 const NEVER_RESTORED = ['role', 'user', 'department', 'taskType'] as const;
 
@@ -32,7 +32,7 @@ const OPERATIONS_TABLES = [
   'projects', 'milestones', 'project_members', 'project_activity_logs', 'tasks',
   'task_assignments', 'task_progress', 'task_files', 'task_reviews', 'task_comments',
 ];
-const HR_TABLES = ['employees', 'hr_documents'];
+const HR_TABLES = ['employees', 'hr_documents', 'holidays'];
 
 const delegate = () => ({
   findUnique: jest.fn().mockResolvedValue(null),
@@ -359,6 +359,87 @@ describe('BackupsService category restore', () => {
       await restore(fullBackup, { categories: [BackupCategory.CLIENTS, BackupCategory.HR, BackupCategory.OPERATIONS] });
       expect(writesTo('proposalTemplate')).toEqual([]);
       expect(writesTo('proposalTemplateVersion')).toEqual([]);
+    });
+  });
+
+  describe('holidays (HR)', () => {
+    const holiday = (over: Record<string, unknown> = {}) => ({
+      id: 21,
+      holiday_date: '2027-01-26T00:00:00.000Z',
+      active_date: '2027-01-26T00:00:00.000Z',
+      name: 'Republic Day',
+      description: '2027-01-26 national holiday',
+      created_by_id: 9,
+      updated_by_id: 77,
+      created_at: '2026-12-01T10:00:00.000Z',
+      updated_at: '2026-12-02T10:00:00.000Z',
+      deleted_at: null,
+      created_by: { id: 9, name: 'Relation objects are not columns' },
+      ...over,
+    });
+
+    beforeEach(() => {
+      // User 9 exists in the target database, 77 does not
+      prisma.user.findUnique.mockImplementation(async ({ where }: any) => (where.id === 9 ? { id: 9 } : null));
+    });
+
+    it('restores active and soft-deleted holidays after employees and HR documents, own columns only, missing users cleared', async () => {
+      snapshot['data/hr_documents.json'] = [{ id: 1, employee_id: 3 }];
+      snapshot['data/holidays.json'] = [
+        holiday(),
+        holiday({ id: 22, active_date: null, deleted_at: '2026-12-20T05:00:00.000Z', created_by_id: 77, updated_by_id: 9 }),
+      ];
+
+      const result = await restore(fullBackup, { categories: [BackupCategory.HR] });
+
+      expect(result.restored_tables).toEqual(['employees', 'hr_documents', 'holidays']);
+      expect(result).toMatchObject({ failed: 0 });
+      expect(prisma.holiday.create).toHaveBeenCalledTimes(2);
+      const active = prisma.holiday.create.mock.calls[0][0].data;
+      expect(Object.keys(active).sort()).toEqual(
+        ['active_date', 'created_at', 'created_by_id', 'deleted_at', 'description', 'holiday_date', 'id', 'name', 'updated_at', 'updated_by_id'],
+      );
+      expect(active).toMatchObject({ id: 21, name: 'Republic Day', created_by_id: 9, updated_by_id: null, deleted_at: null });
+      // Text that looks like a date stays text; date columns become dates
+      expect(active.description).toBe('2027-01-26 national holiday');
+      expect(active.holiday_date).toEqual(new Date('2027-01-26T00:00:00.000Z'));
+      expect(active.active_date).toEqual(new Date('2027-01-26T00:00:00.000Z'));
+      const deleted = prisma.holiday.create.mock.calls[1][0].data;
+      expect(deleted).toMatchObject({ id: 22, active_date: null, created_by_id: null, updated_by_id: 9 });
+      expect(deleted.deleted_at).toEqual(new Date('2026-12-20T05:00:00.000Z'));
+      for (const model of NEVER_RESTORED) expect(writesTo(model)).toEqual([]);
+    });
+
+    it('follows the conflict strategy for an existing holiday', async () => {
+      snapshot['data/holidays.json'] = [holiday()];
+      prisma.holiday.findUnique.mockResolvedValue({ id: 21 });
+
+      await restore(fullBackup, { categories: [BackupCategory.HR], conflictStrategy: 'SKIP_EXISTING' });
+      expect(writesTo('holiday')).toEqual([]);
+
+      await restore(fullBackup, { categories: [BackupCategory.HR], conflictStrategy: 'UPSERT' });
+      expect(prisma.holiday.update).toHaveBeenCalledTimes(1);
+      expect(prisma.holiday.update.mock.calls[0][0].where).toEqual({ id: 21 });
+    });
+
+    it('reports a row refused by the unique active date by id and error code only', async () => {
+      snapshot['data/holidays.json'] = [holiday()];
+      prisma.holiday.create.mockRejectedValue(Object.assign(new Error('Duplicate entry 2027-01-26 Republic Day'), { code: 'P2002' }));
+
+      const error = await restore(fullBackup, { categories: [BackupCategory.HR] }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(InternalServerErrorException);
+      expect(error.message).toContain('holidays: 1');
+      const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(logged).toContain('holidays row #21 failed (P2002)');
+      expect(logged).not.toContain('Republic Day');
+    });
+
+    it('other categories never touch holidays', async () => {
+      snapshot['data/holidays.json'] = [holiday()];
+      await restore(fullBackup, { categories: [BackupCategory.CLIENTS, BackupCategory.FINANCE, BackupCategory.OPERATIONS] });
+      expect(prisma.holiday.findUnique).not.toHaveBeenCalled();
+      expect(writesTo('holiday')).toEqual([]);
     });
   });
 

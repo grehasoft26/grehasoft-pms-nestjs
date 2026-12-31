@@ -393,8 +393,8 @@ describe('6. GET /invoices/analytics: one route, served by InvoicesController', 
 
 // ============================================================================================ 7
 describe('7. VIEW_INFRASTRUCTURE in the catalogue and Role Management; no automatic grant', () => {
-  it('is a catalogue entry (53 permissions), in Administration, with a read-only description', () => {
-    expect(KNOWN_PERMISSIONS).toHaveLength(53);
+  it('is a catalogue entry (54 permissions since Holidays added MANAGE_HOLIDAYS), in Administration, with a read-only description', () => {
+    expect(KNOWN_PERMISSIONS).toHaveLength(54);
     const def = PERMISSION_DEFINITIONS.find((p) => p.id === 'VIEW_INFRASTRUCTURE')!;
     expect(def).toMatchObject({ category: 'Administration', label: 'View infrastructure' });
     expect(def.description).toMatch(/Read-only/);

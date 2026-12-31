@@ -129,6 +129,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
   { id: 'EXPORT_SEO_REPORTS', label: 'Export SEO reports', category: 'SEO', description: 'Export SEO reports.' },
 
   { id: 'GENERATE_HR_DOCS', label: 'Generate HR documents', category: 'HR', description: 'Generate HR documents such as letters.' },
+  { id: 'MANAGE_HOLIDAYS', label: 'Manage holidays', category: 'HR', description: 'Add, edit and delete company holidays (Work Tracker > Holidays). Every staff member can view holidays without this permission.' },
 
   { id: 'MANAGE_CREDENTIALS', label: 'Manage credentials', category: 'Credentials', description: 'Manage credential records and replace stored secrets. Also gives read access to server and website-credential records (no secrets), within your projects.' },
   { id: 'REVEAL_CREDENTIALS', label: 'Reveal credentials', category: 'Credentials', description: 'Reveal stored credentials through authorized endpoints. Also gives read access to server and website-credential records (no secrets), within your projects.' },
@@ -238,6 +239,12 @@ export const PROPOSAL_TEMPLATE_OPTION_PERMISSIONS = [...PROPOSAL_WRITE_PERMISSIO
 
 /** Invoice templates and their services: every read and write needs MANAGE_INVOICES (no read-only alternative). */
 export const INVOICE_TEMPLATE_PERMISSION = 'MANAGE_INVOICES';
+
+/**
+ * Holidays (Work Tracker > Holidays): every staff user may read them (client-portal users never); adding, editing and
+ * deleting need this permission, granted to any role through Role Management.
+ */
+export const HOLIDAY_MANAGE_PERMISSION = 'MANAGE_HOLIDAYS';
 
 export const BUILT_IN_ROLE_NAMES = [
   'SUPER_ADMIN',

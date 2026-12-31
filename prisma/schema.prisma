@@ -447,6 +447,9 @@ model User {
   proposal_templates_draft_updated     ProposalTemplate[]        @relation("ProposalTemplateDraftUpdatedBy")
   proposal_template_versions_published ProposalTemplateVersion[] @relation("ProposalTemplateVersionPublishedBy")
 
+  holidays_created Holiday[] @relation("HolidayCreatedBy")
+  holidays_updated Holiday[] @relation("HolidayUpdatedBy")
+
   @@map("users")
 }
 
@@ -1362,6 +1365,34 @@ model HRDocument {
   created_by User     @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
 
   @@map("hr_documents")
+}
+
+/// Company holidays (Work Tracker > Holidays). Every holiday applies to every employee; there is no per-user or
+/// per-department link. Deleting a holiday is a soft delete (deleted_at), so its history stays.
+model Holiday {
+  id            Int       @id @default(autoincrement())
+  /// The calendar day of the holiday (date only).
+  holiday_date  DateTime  @db.Date
+  /// Equal to holiday_date while the holiday is active and NULL once it is soft-deleted. Its unique index allows
+  /// only one ACTIVE holiday per date while soft-deleted dates stay reusable (NULLs never collide). The migration
+  /// adds a CHECK constraint (holidays_active_date_check) that keeps it in step with deleted_at. Only
+  /// HolidaysService writes it.
+  active_date   DateTime? @unique @db.Date
+  name          String    @db.VarChar(150)
+  description   String?   @db.Text
+  created_by_id Int?
+  updated_by_id Int?
+  created_at    DateTime  @default(now()) @db.DateTime(3)
+  updated_at    DateTime  @updatedAt @db.DateTime(3)
+  deleted_at    DateTime? @db.DateTime(3)
+
+  created_by User? @relation("HolidayCreatedBy", fields: [created_by_id], references: [id], onDelete: SetNull)
+  updated_by User? @relation("HolidayUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+
+  @@index([holiday_date])
+  @@index([created_by_id])
+  @@index([updated_by_id])
+  @@map("holidays")
 }
 
 model TrackingUserProfile {
