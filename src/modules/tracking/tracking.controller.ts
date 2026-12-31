@@ -65,6 +65,14 @@ export class TrackingController {
     return this.trackingService.getEmployeeStatus();
   }
 
+  // Dashboard Work Tracking widget: six counts, no employee details. Declared before
+  // employee-status/:userId so "summary" is not parsed as a user id.
+  @Get('employee-status/summary')
+  @Permissions('MANAGE_SETTINGS')
+  async getEmployeeStatusSummary() {
+    return this.trackingService.getEmployeeStatusSummary();
+  }
+
   // Employees may read their own status (the desktop tracker reads productive_time here);
   // other users' status needs MANAGE_SETTINGS, so no static @Permissions on this route
   @Get('employee-status/:userId')

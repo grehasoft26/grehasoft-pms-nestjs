@@ -12,7 +12,9 @@ export class FinancialReportsController {
   constructor(private readonly financialReportsService: FinancialReportsService) {}
 
   @Get('dashboard')
-  @Permissions('VIEW_FINANCIAL_REPORTS', 'VIEW_EXPENSES')
+  // Company-wide revenue, collections and expense totals: VIEW_FINANCIAL_REPORTS only (RBAC Phase 6.1;
+  // VIEW_EXPENSES alone no longer opens it, matching the Financial Dashboard page)
+  @Permissions('VIEW_FINANCIAL_REPORTS')
   async getDashboard(@CurrentUser() user: any) {
     return this.financialReportsService.getDashboardData(user);
   }

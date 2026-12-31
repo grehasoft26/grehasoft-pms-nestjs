@@ -5,6 +5,7 @@ import { PermissionsGuard } from '../../core/guards/permissions.guard';
 import { Permissions } from '../../core/decorators/permissions.decorator';
 import { CurrentUser } from '../../core/decorators/current-user.decorator';
 import { PROPOSAL_WRITE_PERMISSIONS } from '../../core/utils/permission-catalog';
+import { assertCanConvertToClientProject } from '../../core/utils/conversion-access.util';
 
 @Controller('api/v1/leads')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -55,6 +56,8 @@ export class LeadsController {
     return this.leadsService.remove(id, user);
   }
 
+  // MANAGE_LEADS (guard) AND MANAGE_CLIENTS AND MANAGE_PROJECTS (RBAC Phase 6.7: conversion creates the client
+  // and the project), checked before the service's lead scope and validations
   @Post(':id/convert_to_project')
   @Permissions('MANAGE_LEADS')
   async convertToProject(
@@ -62,6 +65,7 @@ export class LeadsController {
     @CurrentUser() user: any,
     @Body() body: any,
   ) {
+    assertCanConvertToClientProject(user);
     return this.leadsService.convertToProject(id, user, body);
   }
 }

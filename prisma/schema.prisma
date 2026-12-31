@@ -317,7 +317,8 @@ model Role {
 }
 
 /// Roles held by a user (multi-role). users.role_id stays the primary role and is always one of these rows.
-/// Written together with users.role_id in the same Prisma call; never read for authorization before Phase 2.
+/// Written together with users.role_id in the same Prisma call. Authorization uses every ACTIVE role
+/// (core/utils/role-access.util): deleted roles grant nothing, CLIENT is exclusive and only primary.
 model UserRole {
   id         Int      @id @default(autoincrement())
   user_id    Int
@@ -391,6 +392,7 @@ model User {
 
   lead_assignments  LeadAssignment[]
   created_followups LeadFollowup[]
+  created_leads     Lead[]           @relation("CreatedLeads")
 
   created_tasks             Task[]           @relation("CreatedTasks")
   task_assignments_employee TaskAssignment[] @relation("TaskAssignmentsEmployee")
@@ -594,18 +596,25 @@ model Lead {
   notes                String?    @db.Text
   documents_given      Json
   login_credentials    Json
+  /// The user who created the lead (RBAC Phase 6.3): set by the backend from the authenticated user, never
+  /// from the request, and never changed by updates. The creator sees the lead without an assignment.
+  /// NULL for leads created before this column existed (their creator is not recorded anywhere).
+  created_by_id        Int?
   created_at           DateTime   @default(now()) @db.DateTime(3)
   updated_at           DateTime   @updatedAt @db.DateTime(3)
   deleted_at           DateTime?  @db.DateTime(3)
 
   client            Client?  @relation(fields: [client_id], references: [id], onDelete: Cascade)
   converted_project Project? @relation(fields: [converted_project_id], references: [id], onDelete: SetNull)
+  // Restrict: ownership is never silently cleared or transferred (staff users are soft-deleted)
+  created_by        User?    @relation("CreatedLeads", fields: [created_by_id], references: [id], onDelete: Restrict)
 
   assignments LeadAssignment[]
   followups   LeadFollowup[]
   proposals   Proposal[]
 
   @@index([status, created_at])
+  @@index([created_by_id])
   @@map("leads")
 }
 

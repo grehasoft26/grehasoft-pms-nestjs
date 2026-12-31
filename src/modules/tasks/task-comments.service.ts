@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
-import { canAccessProject, isClientUser, isProjectManagerRole, projectScopeFor } from '../../core/utils/project-scope.util';
+import { canAccessProject, canModerateTaskComments, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
 
 @Injectable()
 export class TaskCommentsService {
@@ -103,7 +103,8 @@ export class TaskCommentsService {
     if (!existing) throw new NotFoundException('Task comment not found');
     await this.assertCommentInScope(user, existing.task_id);
 
-    const isSuperOrAdmin = isProjectManagerRole(user);
+    // Own comments always; other users' comments need MODERATE_TASK_COMMENTS (RBAC Phase 6.4)
+    const isSuperOrAdmin = canModerateTaskComments(user);
     if (!isSuperOrAdmin && existing.user_id !== user.id) {
       throw new ForbiddenException('You can only modify or delete your own comments.');
     }
@@ -128,7 +129,8 @@ export class TaskCommentsService {
     if (!existing) throw new NotFoundException('Task comment not found');
     await this.assertCommentInScope(user, existing.task_id);
 
-    const isSuperOrAdmin = isProjectManagerRole(user);
+    // Own comments always; other users' comments need MODERATE_TASK_COMMENTS (RBAC Phase 6.4)
+    const isSuperOrAdmin = canModerateTaskComments(user);
     if (!isSuperOrAdmin && existing.user_id !== user.id) {
       throw new ForbiddenException('You can only modify or delete your own comments.');
     }

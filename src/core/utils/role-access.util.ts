@@ -18,6 +18,9 @@
  * Super-admin privileges come from:
  *   - the immutable `User.is_superuser` flag, or
  *   - any ACTIVE (not soft-deleted) role named SUPER_ADMIN, primary or secondary.
+ * A CLIENT user (client portal identity) is never a super admin, whatever the flag says, and holds
+ * only the portal-safe permissions in CLIENT_ROLE_ALLOWED_PERMISSIONS (RBAC Phase 6.1): client
+ * portal isolation cannot be bypassed through role data or an unexpected superuser flag.
  *
  * The SUPER_ADMIN role name is reserved and protected by RolesService (it cannot be
  * renamed, deleted, or taken by another role), so the name is a stable identifier.
@@ -25,7 +28,7 @@
  * Role names are stored upper-case (RolesService normalises them); comparisons are upper-case too.
  */
 
-import { KNOWN_PERMISSIONS, isKnownPermission } from './permission-catalog';
+import { KNOWN_PERMISSIONS, isClientRoleAllowedPermission, isKnownPermission } from './permission-catalog';
 
 export const SUPER_ADMIN_ROLE_NAME = 'SUPER_ADMIN';
 export const CLIENT_ROLE_NAME = 'CLIENT';
@@ -86,9 +89,15 @@ export const USER_ROLES_INCLUDE = {
   user_roles: { include: { role: true }, orderBy: { role_id: 'asc' as const } },
 };
 
-/** True for `is_superuser` accounts and users holding an active SUPER_ADMIN role (primary or secondary). */
+/**
+ * True for `is_superuser` accounts and users holding an active SUPER_ADMIN role (primary or secondary).
+ * Never true for CLIENT users: a client portal identity does not get the super-admin bypass even if
+ * the superuser flag is set (the API never sets it on a CLIENT; this keeps bad data from bypassing
+ * portal isolation). A SUPER_ADMIN secondary role on a CLIENT is already ignored by getActiveRoles.
+ */
 export function isSuperAdmin(user: UserLike): boolean {
   if (!user) return false;
+  if (isClientUser(user)) return false;
   return user.is_superuser === true || getActiveRoles(user).some(isSuperAdminRole);
 }
 
@@ -172,7 +181,8 @@ export function applyRoleStatus<T extends { is_superuser?: boolean | null; role?
 
 /**
  * Upper-cased permission names granted by the user's active roles: the union over all of them,
- * de-duplicated, primary role's first. Empty for missing or deleted roles.
+ * de-duplicated, primary role's first. Empty for missing or deleted roles. For CLIENT users only
+ * the CLIENT_ROLE_ALLOWED_PERMISSIONS among them.
  */
 export function getActiveRolePermissions(user: UserLike): string[] {
   const granted = new Set<string>();
@@ -182,7 +192,10 @@ export function getActiveRolePermissions(user: UserLike): string[] {
       if (typeof p === 'string') granted.add(p.toUpperCase());
     }
   }
-  return [...granted];
+  // CLIENT users hold only portal-safe permissions: staff permissions stored on the CLIENT role
+  // (older data, or a role edited before RolesService refused them) grant nothing
+  const permissions = [...granted];
+  return isClientUser(user) ? permissions.filter(isClientRoleAllowedPermission) : permissions;
 }
 
 /**
@@ -196,4 +209,28 @@ export function getEffectiveAccess(user: UserLike): { is_super_admin: boolean; e
   const superAdmin = isSuperAdmin(user);
   const granted = superAdmin ? [...KNOWN_PERMISSIONS] : getActiveRolePermissions(user).filter(isKnownPermission);
   return { is_super_admin: superAdmin, effective_permissions: [...new Set(granted)] };
+}
+
+/**
+ * True when the user holds `permission` exactly as PermissionsGuard would decide it (RBAC Phase 6.4):
+ * super admins (is_superuser or an active SUPER_ADMIN role; never a CLIENT) pass; everyone else needs
+ * the permission in the union of their active roles (primary and secondary alike). CLIENT users only
+ * hold portal-safe permissions (getActiveRolePermissions), so staff permissions are never true for them.
+ * Used by services for business rules that depend on a permission rather than a role name.
+ */
+export function hasEffectivePermission(user: UserLike, permission: string): boolean {
+  if (!user) return false;
+  if (isSuperAdmin(user)) return true;
+  const wanted = String(permission || '').toUpperCase();
+  return !!wanted && getActiveRolePermissions(user).includes(wanted);
+}
+
+/** Any of the permissions (an empty list grants nothing). Super admins: true. */
+export function hasAnyEffectivePermission(user: UserLike, permissions: readonly string[]): boolean {
+  return permissions.some((p) => hasEffectivePermission(user, p));
+}
+
+/** Every one of the permissions (an empty list grants nothing). Super admins: true. */
+export function hasAllEffectivePermissions(user: UserLike, permissions: readonly string[]): boolean {
+  return permissions.length > 0 && permissions.every((p) => hasEffectivePermission(user, p));
 }

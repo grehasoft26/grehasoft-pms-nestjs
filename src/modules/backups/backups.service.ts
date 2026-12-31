@@ -1062,6 +1062,8 @@ export class BackupsService {
       const lIds = leads.map((l) => l.id);
       leads.forEach((l) => {
         if (l.client_id) clientIds.add(l.client_id);
+        // The lead's creator (leads.created_by_id, RBAC Phase 6.3) is a users foreign key too
+        if (l.created_by_id) userIds.add(l.created_by_id);
       });
 
       const leadAssignments = lIds.length > 0

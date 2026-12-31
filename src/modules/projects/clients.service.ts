@@ -4,10 +4,16 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma.service';
 import { PasswordUtil } from '../../core/utils/password.util';
 import { userRolesCreateInput } from '../../core/utils/user-roles.util';
-import { hasAnyRole, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
+import { getActiveRolePermissions, hasEffectivePermission, isClientUser, isSuperAdmin } from '../../core/utils/role-access.util';
 
-/** Roles that see every client in the list (unchanged list; any active role counts). */
-const CLIENT_LIST_MANAGER_ROLES = ['SUPER_ADMIN', 'SEO_MANAGER', 'PROJECT_MANAGER', 'SALES_MANAGER'];
+/**
+ * Every client in the full client list (GET /clients?all=true, used by client pickers): super admins
+ * (system bypass) and holders of VIEW_ALL_CLIENTS from any active role (RBAC Phase 6.4 replaced the
+ * SUPER_ADMIN / SEO_MANAGER / PROJECT_MANAGER / SALES_MANAGER role-name list). The route still needs
+ * VIEW_CLIENTS; VIEW_ALL_CLIENTS only widens this list and grants nothing else. MANAGE_CLIENTS and
+ * MANAGE_CLIENT_PORTAL do not imply it. CLIENT users never hold it (portal-safe permissions only).
+ */
+const canSeeFullClientList = (user: any): boolean => hasEffectivePermission(user, 'VIEW_ALL_CLIENTS');
 
 const DUPLICATE_COMPANY_MESSAGE = 'This company name is already registered.';
 export const CLIENT_HAS_INVOICES_MESSAGE = 'Cannot delete this client because invoices are associated with this client.';
@@ -119,8 +125,37 @@ export class ClientsService {
     });
   }
 
-  private formatClient(client: any) {
+  /**
+   * Portal-account details (who the portal users are, their email, role, status and last login) are
+   * portal management data: only MANAGE_CLIENT_PORTAL holders and super admins receive them (RBAC
+   * Phase 6.2). MANAGE_CLIENTS and VIEW_CLIENTS do not include it; a CLIENT never holds it.
+   */
+  private canSeePortalAccounts(user: any): boolean {
+    if (!user || isClientUser(user)) return false;
+    return isSuperAdmin(user) || getActiveRolePermissions(user).includes('MANAGE_CLIENT_PORTAL');
+  }
+
+  /**
+   * Everyone who may see the client gets the ordinary client fields plus two neutral portal facts the
+   * client screens need (whether portal access exists; whether an active portal user blocks deletion,
+   * the same rule as remove()). The `portal_users` list is included only for portal managers.
+   */
+  private formatClient(client: any, viewer?: any) {
     if (!client) return null;
+    const portalUsers: any[] = client.portal_users || [];
+    const portalFields = this.canSeePortalAccounts(viewer)
+      ? {
+          portal_users: portalUsers.map((u: any) => ({
+            id: u.id,
+            name: u.name,
+            username: u.username,
+            email: u.email,
+            role: u.role_id,
+            is_active: u.is_active,
+            last_login: u.last_login ? u.last_login.toISOString() : null,
+          })),
+        }
+      : {};
     return {
       id: client.id,
       name: client.name,
@@ -131,15 +166,9 @@ export class ClientsService {
       gst_no: client.gst_no,
       address: client.address,
       status: client.status,
-      portal_users: (client.portal_users || []).map((u: any) => ({
-        id: u.id,
-        name: u.name,
-        username: u.username,
-        email: u.email,
-        role: u.role_id,
-        is_active: u.is_active,
-        last_login: u.last_login ? u.last_login.toISOString() : null,
-      })),
+      portal_user_count: portalUsers.filter((u: any) => !u.deleted_at).length,
+      has_active_portal_users: portalUsers.some((u: any) => u.is_active && !u.deleted_at),
+      ...portalFields,
       created_at: client.created_at ? client.created_at.toISOString() : null,
       updated_at: client.updated_at ? client.updated_at.toISOString() : null,
     };
@@ -179,7 +208,7 @@ export class ClientsService {
         orderBy: { id: 'desc' },
       });
 
-      const isAdminOrManager = user.is_superuser || hasAnyRole(user, CLIENT_LIST_MANAGER_ROLES);
+      const isAdminOrManager = canSeeFullClientList(user);
 
       let allowedClients = clients;
       if (!isAdminOrManager && !isClient) {
@@ -210,7 +239,7 @@ export class ClientsService {
       take: limitNum,
     });
 
-    const formatted = clients.map((c) => this.formatClient(c));
+    const formatted = clients.map((c) => this.formatClient(c, user));
     const searchParam = query.search && query.search.trim() !== '' ? `&search=${encodeURIComponent(query.search.trim())}` : '';
     return {
       count,
@@ -227,7 +256,7 @@ export class ClientsService {
         include: { portal_users: true },
       });
       if (!client) throw new ForbiddenException('You can only view your own client record.');
-      return this.formatClient(client);
+      return this.formatClient(client, user);
     }
 
     const client = await this.prisma.client.findFirst({
@@ -235,10 +264,10 @@ export class ClientsService {
       include: { portal_users: true },
     });
     if (!client) throw new NotFoundException('Client not found');
-    return this.formatClient(client);
+    return this.formatClient(client, user);
   }
 
-  async create(body: any) {
+  async create(body: any, user?: any) {
     if (!body.company_name || !body.company_name.trim()) {
       throw new BadRequestException({ company_name: ['Company name is required.'] });
     }
@@ -261,7 +290,7 @@ export class ClientsService {
         },
         include: { portal_users: true },
       });
-      return this.formatClient(client);
+      return this.formatClient(client, user);
     });
   }
 
@@ -309,7 +338,7 @@ export class ClientsService {
         data,
         include: { portal_users: true },
       });
-      return this.formatClient(updated);
+      return this.formatClient(updated, user);
     };
 
     if (data.company_name) {
@@ -728,7 +757,8 @@ export class ClientsService {
     let newPassword = body.password;
     let remarks = 'Password reset by administrator.';
     if (!newPassword) {
-      newPassword = Math.random().toString(36).slice(-8) + 'A1!';
+      // Cryptographically secure (RBAC Phase 6.2; was Math.random). Hashed below, never logged or returned.
+      newPassword = PasswordUtil.generateTemporaryPassword();
       remarks = 'Temporary password generated and emailed to user.';
     }
 

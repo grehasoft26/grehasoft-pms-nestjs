@@ -201,7 +201,9 @@ describe('CLIENT on PermissionsGuard', () => {
     const client = authenticated(CLIENT);
     expect(guardAllows(client, 'MANAGE_USERS', true)).toBe(true);
     expect(guardAllows(client, 'MANAGE_USERS', false)).toBe(false);
-    expect(guardAllows(client, 'VIEW_INVOICES', false)).toBe(true); // its own role permission
+    // RBAC Phase 6.1 (F-S4): a staff permission on the CLIENT role (VIEW_INVOICES here) no longer opens
+    // an unmarked staff route; it used to pass as "its own role permission"
+    expect(guardAllows(client, 'VIEW_INVOICES', false)).toBe(false);
   });
 
   it("a CLIENT's stray staff role grants nothing; a staff user's stray CLIENT role does not open @ClientAccess", () => {

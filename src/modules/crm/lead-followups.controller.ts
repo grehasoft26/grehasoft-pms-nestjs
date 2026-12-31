@@ -12,14 +12,14 @@ export class LeadFollowupsController {
 
   @Get()
   @Permissions('VIEW_LEADS')
-  async findAll(@Query() query: any) {
-    return this.leadFollowupsService.findAll(query);
+  async findAll(@CurrentUser() user: any, @Query() query: any) {
+    return this.leadFollowupsService.findAll(user, query);
   }
 
   @Get(':id')
   @Permissions('VIEW_LEADS')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.leadFollowupsService.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
+    return this.leadFollowupsService.findOne(id, user);
   }
 
   @Post()
@@ -30,14 +30,14 @@ export class LeadFollowupsController {
 
   @Patch(':id')
   @Permissions('MANAGE_LEADS')
-  async update(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
-    return this.leadFollowupsService.update(id, body);
+  async update(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any, @Body() body: any) {
+    return this.leadFollowupsService.update(id, user, body);
   }
 
   @Delete(':id')
   @Permissions('MANAGE_LEADS')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    return this.leadFollowupsService.remove(id);
+  async remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
+    return this.leadFollowupsService.remove(id, user);
   }
 }

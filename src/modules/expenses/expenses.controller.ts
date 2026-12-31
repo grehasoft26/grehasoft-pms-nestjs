@@ -31,8 +31,10 @@ import { CurrentUser } from '../../core/decorators/current-user.decorator';
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
+  // Expense records need an expense permission. RBAC Phase 6.6: VIEW_FINANCIAL_REPORTS no longer opens the expense
+  // list (the financial dashboard and reports have their own endpoints; details and receipts never accepted it)
   @Get()
-  @Permissions('VIEW_EXPENSES', 'MANAGE_EXPENSES', 'VIEW_FINANCIAL_REPORTS')
+  @Permissions('VIEW_EXPENSES', 'MANAGE_EXPENSES')
   async findAll(@CurrentUser() user: any, @Query() query: any) {
     return this.expensesService.findAll(user, query);
   }

@@ -212,9 +212,10 @@ describe('Invoice financials consistency across modules', () => {
     expect(overview.metrics.pending_invoices).toBe(5);
   });
 
-  it('19. analytics, reports and financial reports agree on paid, balance and overpayment', async () => {
+  // RBAC Phase 6.7 removed the reports module's unreachable invoice analytics duplicate (it was shadowed by
+  // InvoicesController's route); the served analytics and the financial reports still agree.
+  it('19. analytics and financial reports agree on paid, balance and overpayment', async () => {
     const analytics: any = await invoices.getAnalytics(admin);
-    const report: any = await reports.getInvoiceAnalytics();
     const dashboard: any = await financial.getDashboardData(admin);
 
     const rows = await mainApi();
@@ -228,13 +229,6 @@ describe('Invoice financials consistency across modules', () => {
       total_overpaid: 200,
       overdue_count: 2,
       overdue_balance: 3600,
-    });
-    expect(report).toEqual({
-      total_billed: analytics.total_revenue,
-      total_paid: analytics.total_paid,
-      total_pending: analytics.total_balance,
-      total_overpaid: analytics.total_overpaid,
-      invoice_count: 10,
     });
     expect(findKey(dashboard, 'total_outstanding_collections')).toBe(analytics.total_balance);
 

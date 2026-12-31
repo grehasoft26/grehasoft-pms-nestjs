@@ -1271,7 +1271,34 @@ export class TrackingService {
   async getEmployeeStatus(targetUserId?: number) {
     const where: any = {};
     if (targetUserId) where.id = targetUserId;
+    return this.buildEmployeeStatusRows(where, targetUserId);
+  }
 
+  /**
+   * Dashboard "Work Tracking" widget (RBAC Phase 6.1): counts only, no employee identifiers.
+   * Same rows and status derivation as getEmployeeStatus, limited to active, non-deleted staff
+   * (no CLIENT accounts, no users without a role). Buckets match the Live Tracking page:
+   * tracking-disabled employees count only as `disabled`; Offline and Stopped count as `offline`.
+   */
+  async getEmployeeStatusSummary() {
+    const rows: any[] = await this.buildEmployeeStatusRows({
+      deleted_at: null,
+      is_active: true,
+      role_id: { not: null },
+      ...usersNotClientWhere(),
+    });
+    const summary = { total: rows.length, active: 0, idle: 0, onBreak: 0, offline: 0, disabled: 0 };
+    for (const row of rows) {
+      if (!row.is_tracking_enabled) summary.disabled += 1;
+      else if (row.status === 'Active') summary.active += 1;
+      else if (row.status === 'Idle') summary.idle += 1;
+      else if (row.status === 'On Break') summary.onBreak += 1;
+      else if (row.status === 'Offline' || row.status === 'Stopped') summary.offline += 1;
+    }
+    return summary;
+  }
+
+  private async buildEmployeeStatusRows(where: any, targetUserId?: number) {
     const users = await this.prisma.user.findMany({
       where,
       select: {

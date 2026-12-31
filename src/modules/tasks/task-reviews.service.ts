@@ -1,11 +1,15 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
-import { canAccessProject, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
+import { canAccessProject, canReviewTasks, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
 import { hasAnyRole, hasRole } from '../../core/utils/role-access.util';
 
 /**
- * The role a review is recorded under (task_reviews.reviewed_by_role), decided the same way for
- * every request whatever order the roles were assigned in: the highest-ranked active role wins.
+ * The LABEL a review is recorded under (task_reviews.reviewed_by_role, enum ReviewerRole: ADMIN | PM),
+ * decided the same way for every request whatever order the roles were assigned in: the
+ * highest-ranked active role wins.
+ * RBAC Phase 6.4: this no longer decides WHO may review (that is the REVIEW_TASKS permission, see
+ * canReviewTasks). It only keeps the stored label values unchanged; reviewLabelFor gives reviewers
+ * without one of these roles (e.g. a custom role holding REVIEW_TASKS) the 'PM' label.
  *   1. SUPER_ADMIN or ADMIN    → 'ADMIN'
  *   2. PROJECT_MANAGER         → 'PM'
  *   3. is_superuser (no role above) → 'ADMIN'
@@ -20,6 +24,11 @@ export function reviewerRoleFor(user: any): 'ADMIN' | 'PM' | null {
   if (isAdmin) return 'ADMIN';
   if (isProjectManager) return 'PM';
   return user?.is_superuser ? 'ADMIN' : null;
+}
+
+/** Stored label for a user already allowed to review (REVIEW_TASKS): reviewerRoleFor, or 'PM' for any other reviewer. */
+export function reviewLabelFor(user: any): 'ADMIN' | 'PM' {
+  return reviewerRoleFor(user) ?? 'PM';
 }
 
 @Injectable()
@@ -89,10 +98,12 @@ export class TaskReviewsService {
       throw new ForbiddenException('Clients do not have permission to modify task reviews.');
     }
 
-    const reviewedByRole = reviewerRoleFor(user);
-    if (!reviewedByRole) {
-      throw new ForbiddenException('Only SUPER_ADMIN and PROJECT_MANAGER can review files.');
+    // RBAC Phase 6.4: eligibility is the REVIEW_TASKS permission (any active role, or a super admin),
+    // no longer the SUPER_ADMIN / ADMIN / PROJECT_MANAGER role names. The route still needs MANAGE_PROJECTS.
+    if (!canReviewTasks(user)) {
+      throw new ForbiddenException('You do not have permission to review task files.');
     }
+    const reviewedByRole = reviewLabelFor(user);
 
     const taskFileId = Number(body.task_file || body.task_file_id);
     await this.assertFileInScope(user, taskFileId, 'Task file not found');

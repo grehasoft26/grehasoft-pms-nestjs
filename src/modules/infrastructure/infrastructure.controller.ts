@@ -25,6 +25,7 @@ import {
   CREDENTIAL_METADATA_PERMISSIONS,
   canReadCredentialMetadata,
 } from '../../core/utils/credential-access.util';
+import { INFRASTRUCTURE_READ_PERMISSIONS } from '../../core/utils/permission-catalog';
 import { InfrastructureService } from './infrastructure.service';
 import { AssetRenewalsService } from './asset-renewals.service';
 import { WebsiteCredentialsService } from './website-credentials.service';
@@ -39,14 +40,15 @@ const renewalResponse = (res: Response, result: { replayed: boolean }) => {
 // -------------------------------------------------------------
 // 0. SUMMARY (/api/v1/infrastructure/summary/) — overview card totals
 // -------------------------------------------------------------
-// Same access as the list endpoints it summarises (signed in; their GETs need no permission),
-// with the same record scoping in the service.
+// RBAC Phase 6.7: VIEW_INFRASTRUCTURE or MANAGE_INFRASTRUCTURE (previously every signed-in user), with the
+// same record scoping in the service. No @ClientAccess: CLIENT users get 403.
 @Controller('api/v1/infrastructure/summary')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class InfrastructureSummaryController {
   constructor(private readonly infraService: InfrastructureService) {}
 
   @Get()
+  @Permissions(...INFRASTRUCTURE_READ_PERMISSIONS)
   async getSummary(@Request() req: any) {
     return this.infraService.getSummary(req.user);
   }
@@ -187,7 +189,10 @@ export class DomainsController {
     return this.renewals.preview('domain', id, query);
   }
 
+  // Domain list (page, search, all=true for notifications): RBAC Phase 6.7 VIEW_INFRASTRUCTURE or
+  // MANAGE_INFRASTRUCTURE (previously every signed-in user); the project scope of the service is unchanged
   @Get()
+  @Permissions(...INFRASTRUCTURE_READ_PERMISSIONS)
   async findAll(@Request() req: any, @Query() query: any) {
     return this.infraService.getDomains(req.user, query);
   }
@@ -200,7 +205,9 @@ export class DomainsController {
     return this.infraService.checkDomainName(name, exclude);
   }
 
+  // Domain details: same rule as the list (RBAC Phase 6.7), then the project check of the service
   @Get(':id')
+  @Permissions(...INFRASTRUCTURE_READ_PERMISSIONS)
   async findOne(@Request() req: any, @Param('id', ParseIntPipe) id: number) {
     return this.infraService.getDomainById(req.user, id);
   }

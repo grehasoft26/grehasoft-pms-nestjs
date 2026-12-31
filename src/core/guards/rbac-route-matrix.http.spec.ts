@@ -58,6 +58,11 @@ const USERS: Record<string, any> = {
   // Proposal templates: the dedicated permission alone, and ADMIN once a super admin grants it
   templateManager: { id: 18, is_superuser: false, role: role('TEMPLATE_MANAGER', ['MANAGE_PROPOSAL_TEMPLATES']) },
   adminWithTemplates: { id: 19, is_superuser: false, role: role('ADMIN', [...ADMIN_PERMS, 'MANAGE_PROPOSAL_TEMPLATES']) },
+  // RBAC Phase 6.7: conversion needs MANAGE_CLIENTS + MANAGE_PROJECTS on top of the lead/proposal permission;
+  // VIEW_INFRASTRUCTURE is read-only infrastructure
+  leadConverter: { id: 20, is_superuser: false, role: role('LEAD_CONVERTER', ['MANAGE_LEADS', 'MANAGE_CLIENTS', 'MANAGE_PROJECTS']) },
+  proposalConverter: { id: 21, is_superuser: false, role: role('PROPOSAL_CONVERTER', ['MANAGE_PROPOSALS', 'MANAGE_CLIENTS', 'MANAGE_PROJECTS']) },
+  infraViewer: { id: 22, is_superuser: false, role: role('INFRA_VIEWER', ['VIEW_INFRASTRUCTURE']) },
   // A role literally named CLIENT is only trusted while active
   deletedClient: { id: 10, is_superuser: false, client_id: 1, role: { ...role('CLIENT', ['VIEW_DASHBOARD']), deleted_at: new Date('2026-09-01') } },
 };
@@ -129,9 +134,10 @@ const CASES: Record<string, Case[]> = {
   'CLIENT cannot read leads or financial reports': [
     ['get', '/api/v1/leads', ['super', 'leadsViewer'], ['client', 'member']],
     ['get', '/api/v1/leads/1', ['super', 'leadsViewer'], ['client', 'member']],
-    ['post', '/api/v1/leads/1/convert_to_project', ['admin'], ['client', 'leadsViewer']],
+    // ADMIN_PERMS has no MANAGE_CLIENTS, so the seeded-style admin cannot convert (RBAC Phase 6.7)
+    ['post', '/api/v1/leads/1/convert_to_project', ['super', 'leadConverter'], ['admin', 'client', 'leadsViewer']],
     // Proposal creation's lead picker: VIEW_LEADS or MANAGE_PROPOSALS; still closed to CLIENT and other staff
-    ['get', '/api/v1/leads/proposal-options', ['super', 'leadsViewer', 'proposalManager', 'admin', 'salesManager'], ['client', 'deletedClient', 'member', 'proposalViewer', 'salesExecutive', 'billing']],
+    ['get', '/api/v1/leads/proposal-options', ['super', 'proposalManager', 'admin', 'salesManager'], ['client', 'deletedClient', 'member', 'proposalViewer', 'salesExecutive', 'billing', 'leadsViewer']],
     ['get', '/api/v1/financial/dashboard', ['finance'], ['client', 'member']],
     ['get', '/api/v1/financial/reports/income-expense', ['finance'], ['client']],
     ['get', '/api/v1/seo-reports', ['super', 'client'], ['member']],
@@ -143,21 +149,25 @@ const CASES: Record<string, Case[]> = {
     ['post', '/api/v1/leads', ['admin', 'salesExecutive'], ['proposalManager', 'leadsViewer', 'proposalViewer', 'client']],
     ['patch', '/api/v1/leads/1', ['admin', 'salesExecutive'], ['proposalManager', 'leadsViewer', 'proposalViewer', 'client']],
     ['delete', '/api/v1/leads/1', ['admin', 'salesExecutive'], ['proposalManager', 'leadsViewer', 'proposalViewer', 'client']],
-    ['post', '/api/v1/leads/1/convert_to_project', ['salesExecutive'], ['proposalManager', 'proposalViewer']],
+    ['post', '/api/v1/leads/1/convert_to_project', ['leadConverter'], ['salesExecutive', 'proposalManager', 'proposalViewer', 'proposalConverter']],
   ],
   'infrastructure writes require MANAGE_INFRASTRUCTURE': [
-    ['get', '/api/v1/infrastructure/domains', ['member', 'ops'], []],
-    // Overview totals: same access as the lists (scoped in the service)
-    ['get', '/api/v1/infrastructure/summary', ['member', 'ops', 'super', 'client'], []],
+    // RBAC Phase 6.7: domain list/details and the summary need VIEW_INFRASTRUCTURE or MANAGE_INFRASTRUCTURE
+    ['get', '/api/v1/infrastructure/domains', ['infraViewer', 'ops', 'super'], ['member', 'settings', 'client', 'admin']],
+    ['get', '/api/v1/infrastructure/domains/1', ['infraViewer', 'ops', 'super'], ['member', 'settings', 'client', 'admin']],
+    ['get', '/api/v1/infrastructure/summary', ['infraViewer', 'ops', 'super'], ['member', 'settings', 'client', 'admin']],
+    // VIEW_INFRASTRUCTURE grants no write and no renewal
+    ['post', '/api/v1/infrastructure/domains/1/renew', ['ops'], ['infraViewer', 'member']],
+    ['put', '/api/v1/infrastructure/domains/1', ['ops'], ['infraViewer']],
     ['post', '/api/v1/infrastructure/servers', ['ops', 'super'], ['member', 'admin', 'client']],
     ['put', '/api/v1/infrastructure/servers/1', ['ops'], ['member']],
     ['patch', '/api/v1/infrastructure/servers/1', ['ops'], ['member']],
     ['delete', '/api/v1/infrastructure/servers/1', ['ops'], ['member', 'admin']],
-    ['post', '/api/v1/infrastructure/domains', ['ops'], ['member']],
+    ['post', '/api/v1/infrastructure/domains', ['ops'], ['member', 'infraViewer']],
     // Name availability for the domain form: same permission as saving a domain
-    ['get', '/api/v1/infrastructure/domains/check-name?name=a.test', ['ops', 'super'], ['member', 'client']],
-    ['patch', '/api/v1/infrastructure/domains/1', ['ops'], ['member']],
-    ['delete', '/api/v1/infrastructure/domains/1', ['ops'], ['member']],
+    ['get', '/api/v1/infrastructure/domains/check-name?name=a.test', ['ops', 'super'], ['member', 'client', 'infraViewer']],
+    ['patch', '/api/v1/infrastructure/domains/1', ['ops'], ['member', 'infraViewer']],
+    ['delete', '/api/v1/infrastructure/domains/1', ['ops'], ['member', 'infraViewer']],
     // Credential metadata (policy B): MANAGE_INFRASTRUCTURE, MANAGE_CREDENTIALS or REVEAL_CREDENTIALS;
     // the server expiry view (id, name, expiry_date) stays open for the notification center
     ['get', '/api/v1/infrastructure/credentials', ['ops', 'super'], ['member', 'client']],
@@ -180,12 +190,14 @@ const CASES: Record<string, Case[]> = {
   ],
   // Release 1: reads accept MANAGE_INVOICES, VIEW_INVOICES or VIEW_LEADS; every write (create, edit, delete,
   // preview, email, payments, secure links) needs MANAGE_INVOICES only. VIEW_LEADS is read-only.
+  // RBAC Phase 6.5: invoice readers are VIEW_INVOICES / MANAGE_INVOICES only (VIEW_LEADS no longer implies invoice
+  // read; VIEW_FINANCIAL_REPORTS never did)
   'invoices and payments: reads open to invoice readers, writes need MANAGE_INVOICES': [
-    ['get', '/api/v1/invoices', ['admin', 'billing', 'leadsViewer', 'invoiceManager', 'client'], ['member', 'finance']],
-    ['get', '/api/v1/invoices/1', ['admin', 'billing', 'leadsViewer', 'invoiceManager', 'client'], ['member']],
-    ['get', '/api/v1/invoices/next-number', ['admin', 'billing', 'leadsViewer'], ['member', 'client']],
-    ['get', '/api/v1/invoices/analytics', ['admin', 'billing', 'leadsViewer'], ['member', 'client']],
-    ['get', '/api/v1/invoices/1/download', ['billing', 'leadsViewer'], ['member']],
+    ['get', '/api/v1/invoices', ['admin', 'billing', 'invoiceManager', 'client'], ['member', 'finance', 'leadsViewer']],
+    ['get', '/api/v1/invoices/1', ['admin', 'billing', 'invoiceManager', 'client'], ['member', 'finance', 'leadsViewer']],
+    ['get', '/api/v1/invoices/next-number', ['admin', 'billing', 'invoiceManager'], ['member', 'client', 'finance', 'leadsViewer']],
+    ['get', '/api/v1/invoices/analytics', ['admin', 'billing', 'invoiceManager'], ['member', 'client', 'finance', 'leadsViewer']],
+    ['get', '/api/v1/invoices/1/download', ['billing', 'invoiceManager'], ['member', 'finance', 'leadsViewer']],
     ['post', '/api/v1/invoices', ['admin', 'invoiceManager', 'super'], ['member', 'client', 'billing', 'leadsViewer', 'finance']],
     ['put', '/api/v1/invoices/1', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
     ['patch', '/api/v1/invoices/1', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
@@ -193,9 +205,9 @@ const CASES: Record<string, Case[]> = {
     ['get', '/api/v1/invoices/1/secure-link', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
     ['post', '/api/v1/invoices/1/send_email', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
     ['post', '/api/v1/invoices/preview', ['invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
-    ['get', '/api/v1/invoice-payments', ['admin', 'billing', 'leadsViewer'], ['member', 'client']],
-    ['get', '/api/v1/invoice-payments/1', ['admin', 'billing', 'leadsViewer'], ['member', 'client']],
-    ['get', '/api/v1/invoice-payments/1/receipt', ['billing', 'leadsViewer'], ['member', 'client']],
+    ['get', '/api/v1/invoice-payments', ['admin', 'billing', 'invoiceManager'], ['member', 'client', 'finance', 'leadsViewer']],
+    ['get', '/api/v1/invoice-payments/1', ['admin', 'billing', 'invoiceManager'], ['member', 'client', 'finance', 'leadsViewer']],
+    ['get', '/api/v1/invoice-payments/1/receipt', ['billing', 'invoiceManager'], ['member', 'client', 'finance', 'leadsViewer']],
     ['post', '/api/v1/invoice-payments', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
     ['patch', '/api/v1/invoice-payments/1', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
     ['delete', '/api/v1/invoice-payments/1', ['admin', 'invoiceManager'], ['member', 'client', 'billing', 'leadsViewer']],
@@ -215,21 +227,22 @@ const CASES: Record<string, Case[]> = {
     ['patch', '/api/v1/invoice-services/1', ['invoiceManager', 'admin'], ['billing', 'leadsViewer', 'settings', 'member', 'client']],
     ['delete', '/api/v1/invoice-services/1', ['invoiceManager', 'admin'], ['billing', 'leadsViewer', 'settings', 'member', 'client']],
   ],
-  // Proposal Builder Phase 0: reads need VIEW_PROPOSALS, MANAGE_PROPOSALS or (legacy) VIEW_LEADS; writes,
-  // live preview, send and convert need MANAGE_PROPOSALS or (legacy) VIEW_LEADS. CLIENT reaches the list,
-  // details and GET PDF only (the service hides other clients' proposals and drafts).
-  'proposals: reads need a proposal permission, writes need MANAGE_PROPOSALS (or legacy VIEW_LEADS)': [
-    ['get', '/api/v1/proposals', ['super', 'admin', 'salesManager', 'proposalViewer', 'leadsViewer', 'client'], ['member', 'salesExecutive', 'billing', 'deletedClient']],
-    ['get', '/api/v1/proposals/1', ['admin', 'salesManager', 'proposalViewer', 'leadsViewer', 'client'], ['member', 'salesExecutive', 'deletedClient']],
-    ['get', '/api/v1/proposals/1/download_pdf', ['admin', 'salesManager', 'proposalViewer', 'leadsViewer', 'client'], ['member', 'salesExecutive']],
-    ['post', '/api/v1/proposals/1/download_pdf', ['admin', 'proposalViewer', 'leadsViewer'], ['client', 'member', 'salesExecutive']],
-    ['post', '/api/v1/proposals/preview_pdf', ['super', 'admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
-    ['post', '/api/v1/proposals', ['super', 'admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
-    ['put', '/api/v1/proposals/1', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
-    ['patch', '/api/v1/proposals/1', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
-    ['delete', '/api/v1/proposals/1', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
-    ['post', '/api/v1/proposals/1/send', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
-    ['post', '/api/v1/proposals/1/convert', ['admin', 'salesManager', 'leadsViewer'], ['client', 'member', 'proposalViewer', 'salesExecutive']],
+  // Proposal Builder Phase 0: reads need VIEW_PROPOSALS or MANAGE_PROPOSALS; writes, live preview, send and
+  // convert need MANAGE_PROPOSALS. RBAC Phase 6.6 retired the legacy VIEW_LEADS alternative. CLIENT reaches the
+  // list, details and GET PDF only (the service hides other clients' proposals and drafts).
+  'proposals: reads need a proposal permission, writes need MANAGE_PROPOSALS': [
+    ['get', '/api/v1/proposals', ['super', 'admin', 'salesManager', 'proposalViewer', 'client'], ['member', 'salesExecutive', 'billing', 'deletedClient', 'leadsViewer']],
+    ['get', '/api/v1/proposals/1', ['admin', 'salesManager', 'proposalViewer', 'client'], ['member', 'salesExecutive', 'deletedClient', 'leadsViewer']],
+    ['get', '/api/v1/proposals/1/download_pdf', ['admin', 'salesManager', 'proposalViewer', 'client'], ['member', 'salesExecutive', 'leadsViewer']],
+    ['post', '/api/v1/proposals/1/download_pdf', ['admin', 'proposalViewer'], ['client', 'member', 'salesExecutive', 'leadsViewer']],
+    ['post', '/api/v1/proposals/preview_pdf', ['proposalManager', 'super', 'admin', 'salesManager'], ['client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
+    ['post', '/api/v1/proposals', ['proposalManager', 'super', 'admin', 'salesManager'], ['client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
+    ['put', '/api/v1/proposals/1', ['proposalManager', 'admin', 'salesManager'], ['client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
+    ['patch', '/api/v1/proposals/1', ['proposalManager', 'admin', 'salesManager'], ['client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
+    ['delete', '/api/v1/proposals/1', ['proposalManager', 'admin', 'salesManager'], ['client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
+    ['post', '/api/v1/proposals/1/send', ['proposalManager', 'admin', 'salesManager'], ['client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
+    // RBAC Phase 6.7: conversion also needs MANAGE_CLIENTS + MANAGE_PROJECTS
+    ['post', '/api/v1/proposals/1/convert', ['super', 'proposalConverter'], ['proposalManager', 'admin', 'salesManager', 'leadConverter', 'client', 'member', 'proposalViewer', 'salesExecutive', 'leadsViewer']],
   ],
   // Template management needs MANAGE_PROPOSAL_TEMPLATES: MANAGE_PROPOSALS (seeded ADMIN, SALES_MANAGER) is not enough
   'proposal template management requires MANAGE_PROPOSAL_TEMPLATES': [
@@ -265,8 +278,8 @@ const CASES: Record<string, Case[]> = {
   ],
   // Active template options: proposal writers (and template managers); metadata only
   'proposal template options are for proposal writers': [
-    ['get', '/api/v1/proposal-templates/options', ['super', 'admin', 'salesManager', 'proposalManager', 'leadsViewer', 'templateManager'], ['proposalViewer', 'salesExecutive', 'member', 'client', 'deletedClient', 'billing']],
-    ['get', '/api/v1/proposal-templates/for-service?service=SEO', ['super', 'admin', 'salesManager', 'proposalManager', 'leadsViewer', 'templateManager'], ['proposalViewer', 'salesExecutive', 'member', 'client', 'deletedClient']],
+    ['get', '/api/v1/proposal-templates/options', ['super', 'admin', 'salesManager', 'proposalManager', 'templateManager'], ['proposalViewer', 'salesExecutive', 'member', 'client', 'deletedClient', 'billing', 'leadsViewer']],
+    ['get', '/api/v1/proposal-templates/for-service?service=SEO', ['super', 'admin', 'salesManager', 'proposalManager', 'templateManager'], ['proposalViewer', 'salesExecutive', 'member', 'client', 'deletedClient', 'leadsViewer']],
   ],
   // Reminders are personal (scoped to the caller in the service); every route needs
   // VIEW_REMINDERS or MANAGE_REMINDERS, like the Reminders page and menu

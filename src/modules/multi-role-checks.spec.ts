@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { attachActiveRoles, holdsClientRole, getAssignedRoles, isClientUser } from '../core/utils/role-access.util';
-import { isProjectManagerRole } from '../core/utils/project-scope.util';
-import { usersWithRoleIdWhere, usersWithRoleNamesWhere } from '../core/utils/user-roles.util';
+import { canManageAllProjectTasks } from '../core/utils/project-scope.util';
+import { usersNotClientWhere, usersWithRoleIdWhere, usersWithRoleNamesWhere } from '../core/utils/user-roles.util';
 import { TasksService } from './tasks/tasks.service';
 import { TaskCommentsService } from './tasks/task-comments.service';
 import { TaskFilesService } from './tasks/task-files.service';
@@ -32,13 +32,14 @@ import { RolesService } from './roles/roles.service';
 const DELETED = new Date('2026-09-01T00:00:00.000Z');
 const r = (id: number, name: string, permissions: string[] = [], deleted_at: Date | null = null) => ({ id, name, permissions, deleted_at });
 const SUPER = r(1, 'SUPER_ADMIN');
-const ADMIN = r(2, 'ADMIN', ['MANAGE_USERS', 'MANAGE_ROLES']);
-const PM = r(3, 'PROJECT_MANAGER', ['MANAGE_PROJECTS', 'MANAGE_TASKS']);
+// RBAC Phase 6.4: fixture roles carry the Phase 6.4 grant mapping; permissions (not names) decide these rules
+const ADMIN = r(2, 'ADMIN', ['MANAGE_USERS', 'MANAGE_ROLES', 'VIEW_ALL_LEADS', 'MANAGE_ALL_PROJECT_TASKS', 'MODERATE_TASK_COMMENTS', 'MODERATE_TASK_FILES', 'REVIEW_TASKS']);
+const PM = r(3, 'PROJECT_MANAGER', ['MANAGE_PROJECTS', 'MANAGE_TASKS', 'VIEW_ALL_CLIENTS', 'MANAGE_ALL_PROJECT_TASKS', 'MODERATE_TASK_COMMENTS', 'MODERATE_TASK_FILES', 'REVIEW_TASKS']);
 const TM = r(4, 'TEAM_MEMBER', ['VIEW_TASKS', 'MANAGE_TASKS']);
-const SALES_MGR = r(5, 'SALES_MANAGER', ['MANAGE_LEADS']);
+const SALES_MGR = r(5, 'SALES_MANAGER', ['MANAGE_LEADS', 'VIEW_ALL_LEADS', 'VIEW_ALL_CLIENTS']);
 const SALES_EXEC = r(6, 'SALES_EXECUTIVE', ['MANAGE_LEADS']);
 const CLIENT = r(7, 'CLIENT', ['VIEW_DASHBOARD']);
-const SEO_MGR = r(8, 'SEO_MANAGER', ['VIEW_SEO_DASHBOARD']);
+const SEO_MGR = r(8, 'SEO_MANAGER', ['VIEW_SEO_DASHBOARD', 'VIEW_ALL_CLIENTS']);
 const SEO_EXEC = r(9, 'SEO_EXECUTIVE', ['VIEW_SEO_DASHBOARD']);
 const CREDS = r(10, 'VAULT_KEEPER', ['REVEAL_CREDENTIALS']);
 const deleted = (role: ReturnType<typeof r>) => ({ ...role, deleted_at: DELETED });
@@ -79,14 +80,18 @@ const outcome = async (call: () => Promise<unknown>): Promise<string> => {
 const CLIENT_DENIED = /^Clients do not have permission/;
 
 describe('shared helpers', () => {
-  it('isProjectManagerRole: any active SUPER_ADMIN / ADMIN / PROJECT_MANAGER role, or is_superuser', () => {
-    expect(isProjectManagerRole(user(PM))).toBe(true);
-    expect(isProjectManagerRole(user(TM, PM))).toBe(true);
-    expect(isProjectManagerRole(user(TM, ADMIN))).toBe(true);
-    expect(isProjectManagerRole(user(TM))).toBe(false);
-    expect(isProjectManagerRole(user(TM, deleted(PM)))).toBe(false);
-    expect(isProjectManagerRole({ ...user(TM), is_superuser: true })).toBe(true);
-    expect(isProjectManagerRole({ role: PM })).toBe(true); // loaded without user_roles: primary only, as before
+  // RBAC Phase 6.4: isProjectManagerRole (role names) was replaced by the MANAGE_ALL_PROJECT_TASKS permission
+  it('canManageAllProjectTasks: MANAGE_ALL_PROJECT_TASKS from any active role, or a super admin', () => {
+    expect(canManageAllProjectTasks(user(PM))).toBe(true);
+    expect(canManageAllProjectTasks(user(TM, PM))).toBe(true);
+    expect(canManageAllProjectTasks(user(TM, ADMIN))).toBe(true);
+    expect(canManageAllProjectTasks(user(TM))).toBe(false);
+    expect(canManageAllProjectTasks(user(TM, deleted(PM)))).toBe(false);
+    expect(canManageAllProjectTasks({ ...user(TM), is_superuser: true })).toBe(true);
+    expect(canManageAllProjectTasks({ role: PM })).toBe(true); // loaded without user_roles: primary only, as before
+    // The role name alone gives nothing; a custom role with the permission does
+    expect(canManageAllProjectTasks(user(r(30, 'PROJECT_MANAGER', ['MANAGE_PROJECTS', 'MANAGE_TASKS'])))).toBe(false);
+    expect(canManageAllProjectTasks(user(TM, r(31, 'DELIVERY_LEAD', ['MANAGE_ALL_PROJECT_TASKS'])))).toBe(true);
   });
 
   it('isClientUser keeps the role_name fallback for objects without a role', () => {
@@ -190,24 +195,30 @@ describe('CLIENT isolation on every write that refused clients', () => {
   });
 });
 
-describe('tasks: TEAM_MEMBER-only scoping and project-manager rights', () => {
+describe('tasks: permission-based task rights across roles (RBAC Phase 6.4)', () => {
   const tasks = () => new TasksService(prismaWith(), anyDep, anyDep);
+  // The target project is in scope, so the permission check decides
+  const inScopeTasks = () => new TasksService(prismaWith({ project: { count: jest.fn(async () => 1) } }), anyDep, anyDep);
+  const CREATE_DENIED = /You do not have permission to create tasks/;
 
-  it('create: refused for TEAM_MEMBER only; PROJECT_MANAGER + TEAM_MEMBER keeps PM rights', async () => {
-    expect(await outcome(() => tasks().create(user(TM), {}))).toMatch(/Team Members do not have permission/);
-    expect(await outcome(() => tasks().create(user(TM, deleted(PM)), {}))).toMatch(/Team Members do not have permission/);
-    expect(await outcome(() => tasks().create(user(TM, PM), {}))).not.toMatch(/Team Members/);
-    expect(await outcome(() => tasks().create(user(PM, TM), {}))).not.toMatch(/Team Members/);
-    expect(await outcome(() => tasks().create(user(PM), {}))).not.toMatch(/Team Members/);
+  it('create: MANAGE_PROJECTS from any active role decides (the TEAM_MEMBER-only role-name block is gone)', async () => {
+    expect(await outcome(() => inScopeTasks().create(user(TM), { project: 1 }))).toMatch(CREATE_DENIED);
+    expect(await outcome(() => inScopeTasks().create(user(TM, deleted(PM)), { project: 1 }))).toMatch(CREATE_DENIED);
+    expect(await outcome(() => inScopeTasks().create(user(TM, PM), { project: 1 }))).not.toMatch(CREATE_DENIED);
+    expect(await outcome(() => inScopeTasks().create(user(PM, TM), { project: 1 }))).not.toMatch(CREATE_DENIED);
+    expect(await outcome(() => inScopeTasks().create(user(PM), { project: 1 }))).not.toMatch(CREATE_DENIED);
+    // A TEAM_MEMBER role that an administrator gave MANAGE_PROJECTS may create tasks, like any other role
+    expect(await outcome(() => inScopeTasks().create(user(r(32, 'TEAM_MEMBER', ['VIEW_TASKS', 'MANAGE_PROJECTS'])), { project: 1 }))).not.toMatch(CREATE_DENIED);
   });
 
-  it('remove: project-manager roles only, from any active role', async () => {
-    expect(await outcome(() => tasks().remove(1, user(TM)))).toMatch(/Only Project Managers or Administrators/);
-    expect(await outcome(() => tasks().remove(1, user(TM, deleted(ADMIN))))).toMatch(/Only Project Managers or Administrators/);
-    expect(await outcome(() => tasks().remove(1, user(TM, PM)))).not.toMatch(/Only Project Managers/);
+  it('remove: MANAGE_ALL_PROJECT_TASKS from any active role', async () => {
+    expect(await outcome(() => tasks().remove(1, user(TM)))).toMatch(/You do not have permission to delete tasks/);
+    expect(await outcome(() => tasks().remove(1, user(TM, deleted(ADMIN))))).toMatch(/You do not have permission to delete tasks/);
+    expect(await outcome(() => tasks().remove(1, user(TM, PM)))).not.toMatch(/permission to delete tasks/);
+    expect(await outcome(() => tasks().remove(1, user(r(33, 'PROJECT_MANAGER', ['MANAGE_PROJECTS']))))).toMatch(/permission to delete tasks/);
   });
 
-  it("comments: a PM secondary role may modify others' comments; TEAM_MEMBER alone may not", async () => {
+  it("comments: MODERATE_TASK_COMMENTS (here on a PM secondary role) may modify others' comments; TEAM_MEMBER alone may not", async () => {
     const service = (comment: any) => {
       const s = new TaskCommentsService(prismaWith({ taskComment: { findFirst: jest.fn(async () => comment), update: jest.fn(async () => ({ ...comment, user: null })) } }));
       jest.spyOn(s as any, 'assertCommentInScope').mockResolvedValue(undefined);
@@ -267,7 +278,7 @@ describe('project members and project managers exclude any CLIENT assignment', (
 });
 
 describe('manager-role lists', () => {
-  it('leads: SALES_MANAGER from any active role sees every lead', () => {
+  it('leads: VIEW_ALL_LEADS (SALES_MANAGER grant) from any active role sees every lead', () => {
     const leads: any = new LeadsService(prismaWith());
     expect(leads.canSeeAllLeads(user(SALES_MGR))).toBe(true);
     expect(leads.canSeeAllLeads(user(SALES_EXEC, SALES_MGR))).toBe(true);
@@ -276,7 +287,7 @@ describe('manager-role lists', () => {
     expect(leads.canSeeAllLeads(user(SALES_EXEC, deleted(SALES_MGR)))).toBe(false);
   });
 
-  it('clients list (all=true): manager roles see every client from any active role; others only their own', async () => {
+  it('clients list (all=true): VIEW_ALL_CLIENTS (manager-role grant) from any active role sees every client; others only their own', async () => {
     const clients = [
       { id: 1, name: 'A', company_name: 'A', portal_users: [] },
       { id: 2, name: 'B', company_name: 'B', portal_users: [] },
@@ -416,7 +427,12 @@ describe('users: protection of target accounts covers every assigned role', () =
       prismaWith({ user: { findMany, count: jest.fn(async () => 0) }, employee: { findMany: jest.fn(async () => []) } }),
     );
     await users.findProjectManagers();
-    expect((findMany.mock.calls[0] as any[])[0].where).toMatchObject(usersWithRoleNamesWhere(['PROJECT_MANAGER', 'SUPER_ADMIN']));
+    // RBAC Phase 6.1: the role filter (active secondary holders included) is combined with a staff-only
+    // clause, and the picker selects only id, name and username
+    const pickerQuery = (findMany.mock.calls[0] as any[])[0];
+    expect(pickerQuery.where.AND).toEqual([usersWithRoleNamesWhere(['PROJECT_MANAGER', 'SUPER_ADMIN']), usersNotClientWhere()]);
+    expect(pickerQuery.where).toMatchObject({ deleted_at: null, is_active: true });
+    expect(pickerQuery.select).toEqual({ id: true, name: true, username: true });
     await users.findAll({ role: '3', all: 'true' });
     expect((findMany.mock.calls[1] as any[])[0].where.AND).toEqual([usersWithRoleIdWhere(3)]);
   });

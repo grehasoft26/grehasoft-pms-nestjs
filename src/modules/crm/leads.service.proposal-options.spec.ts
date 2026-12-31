@@ -2,8 +2,11 @@ import { LeadsService } from './leads.service';
 
 /**
  * GET /leads/proposal-options (proposal creation's lead picker, VIEW_LEADS or MANAGE_PROPOSALS): picker fields
- * only; non-deleted leads; SUPER_ADMIN, SALES_MANAGER and ADMIN see every lead, other staff only assigned ones.
- * The full lead list (findAll) keeps its own rule: ADMIN sees only assigned leads there.
+ * only; non-deleted leads; super admins and VIEW_ALL_LEADS holders see every lead, other staff only assigned ones.
+ * RBAC Phase 6.4: no role name decides this any more. The fixtures give SALES_MANAGER and ADMIN the
+ * VIEW_ALL_LEADS grant from the Phase 6.4 permission-grant mapping (prisma/production/rbac-phase64-permission-grants),
+ * which keeps their previous picker behaviour; the same role names WITHOUT the grant see only assigned leads.
+ * ADMIN stays off the full lead list at route level (it has no VIEW_LEADS; rbac-route-matrix.http.spec.ts).
  * (Route permissions, CLIENT and unauthorized staff: rbac-route-matrix.http.spec.ts.)
  */
 const LEADS = [
@@ -28,9 +31,15 @@ const LEADS = [
 
 /** A Prisma stand-in that applies the where clauses these queries use, and the select. */
 const buildPrisma = () => {
-  const matches = (l: any, where: any) =>
-    (where.deleted_at === undefined || l.deleted_at === where.deleted_at) &&
-    (!where.assignments || l.assigned.includes(where.assignments.some.sales_exec_id));
+  // Applies plain fields, assignments.some, created_by_id, OR and AND (RBAC Phase 6.3 visibility rule)
+  const matches = (l: any, where: any = {}): boolean =>
+    Object.entries(where).every(([key, value]: [string, any]) => {
+      if (key === 'OR') return value.some((w: any) => matches(l, w));
+      if (key === 'AND') return value.every((w: any) => matches(l, w));
+      if (key === 'assignments') return l.assigned.includes(value.some.sales_exec_id);
+      if (key === 'created_by_id') return (l.created_by_id ?? null) === value;
+      return value === undefined || l[key] === value;
+    });
   const project = (l: any, select?: any) => {
     if (!select) return { ...l, assignments: l.assigned.map((id: number) => ({ sales_exec_id: id })), followups: [] };
     const out: any = {};
@@ -45,11 +54,15 @@ const buildPrisma = () => {
   };
 };
 
+/** Phase 6.4 grant mapping for these role names (permissions, not names, decide visibility). */
+const GRANTS: Record<string, string[]> = { SALES_MANAGER: ['VIEW_LEADS', 'MANAGE_LEADS', 'VIEW_ALL_LEADS'], ADMIN: ['MANAGE_LEADS', 'VIEW_ALL_LEADS'] };
 const user = (id: number, ...roles: string[]) => ({
   id,
-  role: { id: 100 + id, name: roles[0], deleted_at: null },
-  roles: roles.map((name, i) => ({ id: 200 + i, name, deleted_at: null })),
+  role: { id: 100 + id, name: roles[0], deleted_at: null, permissions: GRANTS[roles[0]] ?? [] },
+  roles: roles.map((name, i) => ({ id: 200 + i, name, deleted_at: null, permissions: GRANTS[name] ?? [] })),
 });
+/** The same role name with no permissions at all (e.g. before the Phase 6.4 grants are applied). */
+const ungranted = (id: number, name: string) => ({ id, role: { id: 100 + id, name, deleted_at: null, permissions: [] }, roles: [] });
 
 const optionIds = async (u: any) => {
   const service = new LeadsService(buildPrisma() as any);
@@ -79,14 +92,14 @@ describe('LeadsService.findProposalOptions', () => {
     }
   });
 
-  it('ADMIN sees assigned and unassigned leads (deleted leads hidden)', async () => {
+  it('ADMIN with the VIEW_ALL_LEADS grant sees assigned and unassigned leads (deleted leads hidden)', async () => {
     expect(await optionIds(user(20, 'ADMIN'))).toEqual([1, 2, 3]);
     expect(await optionIds(user(99, 'ADMIN'))).toEqual([1, 2, 3]); // assigned to nothing
     // ADMIN as a secondary (multi-role) role counts too
     expect(await optionIds(user(20, 'TEAM_MEMBER', 'ADMIN'))).toEqual([1, 2, 3]);
   });
 
-  it('SALES_MANAGER and SUPER_ADMIN still see every non-deleted lead', async () => {
+  it('SALES_MANAGER with the VIEW_ALL_LEADS grant and SUPER_ADMIN still see every non-deleted lead', async () => {
     expect(await optionIds(user(2, 'SALES_MANAGER'))).toEqual([1, 2, 3]);
     expect(await optionIds(user(1, 'SUPER_ADMIN'))).toEqual([1, 2, 3]);
     expect(await optionIds({ id: 3, is_superuser: true, role: null })).toEqual([1, 2, 3]);
@@ -100,9 +113,20 @@ describe('LeadsService.findProposalOptions', () => {
     expect(await optionIds({ id: 20, role: { id: 5, name: 'ADMIN', deleted_at: new Date('2026-12-01') }, roles: [] })).toEqual([1]);
   });
 
-  it('the full lead list keeps its own rule: ADMIN still sees only assigned leads there', async () => {
-    expect(await listIds(user(20, 'ADMIN'))).toEqual([1]);
+  it('the full lead list uses the same permission rule', async () => {
     expect(await listIds(user(2, 'SALES_MANAGER'))).toEqual([1, 2, 3]);
     expect(await listIds(user(20, 'SALES_EXECUTIVE'))).toEqual([1]);
+  });
+
+  it('RBAC Phase 6.4: role names alone grant nothing; a custom role with VIEW_ALL_LEADS behaves the same', async () => {
+    for (const name of ['ADMIN', 'SALES_MANAGER']) {
+      expect(await optionIds(ungranted(20, name))).toEqual([1]);
+      expect(await listIds(ungranted(20, name))).toEqual([1]);
+    }
+    const custom = { id: 77, role: { id: 300, name: 'PROPOSAL_DESK', deleted_at: null, permissions: ['MANAGE_PROPOSALS', 'VIEW_ALL_LEADS'] }, roles: [] };
+    expect(await optionIds(custom)).toEqual([1, 2, 3]);
+    // MANAGE_LEADS / VIEW_LEADS / MANAGE_PROPOSALS alone never widen the picker
+    const noWiden = { id: 78, role: { id: 301, name: 'X', deleted_at: null, permissions: ['VIEW_LEADS', 'MANAGE_LEADS', 'MANAGE_PROPOSALS'] }, roles: [] };
+    expect(await optionIds(noWiden)).toEqual([]);
   });
 });
