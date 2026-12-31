@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
 import { staffProjectScope } from '../../core/utils/project-scope.util';
-import { isClientUser, isTeamMemberOnly } from '../../core/utils/role-access.util';
-import { aggregateInvoiceFinancials, computeInvoiceFinancials } from '../invoices/invoice-status';
+import { hasAnyEffectivePermission, isClientUser, isTeamMemberOnly } from '../../core/utils/role-access.util';
+import { INVOICE_READ_PERMISSIONS } from '../../core/utils/permission-catalog';
 
 @Injectable()
 export class ReportsService {
@@ -221,7 +221,13 @@ export class ReportsService {
   // -------------------------------------------------------------
   // 2. QUARTERLY REPORT
   // -------------------------------------------------------------
-  async getQuarterlyReport() {
+  /**
+   * RBAC Phase 6.7: `revenue` (invoice totals) only for users who can read invoices (VIEW_INVOICES or
+   * MANAGE_INVOICES; super admins). Others get revenue: null, and the invoice query is not run. The
+   * project/task figures, the period and the calculation are unchanged.
+   */
+  async getQuarterlyReport(user?: any) {
+    const canSeeRevenue = hasAnyEffectivePermission(user, INVOICE_READ_PERMISSIONS);
     const currentYear = new Date().getFullYear();
     const startDate = new Date(`${currentYear}-04-01T00:00:00.000Z`);
     const endDate = new Date(`${currentYear}-06-30T23:59:59.999Z`);
@@ -247,16 +253,19 @@ export class ReportsService {
     const completedTasks = tasks.filter((t) => t.status === 'done').length;
     const efficiency = tasks.length > 0 ? Math.floor((completedTasks / tasks.length) * 100) : 0;
 
-    const invoices = await this.prisma.invoice.findMany({
-      where: {
-        created_at: {
-          gte: startDate,
-          lte: endDate,
+    let revenue: number | null = null;
+    if (canSeeRevenue) {
+      const invoices = await this.prisma.invoice.findMany({
+        where: {
+          created_at: {
+            gte: startDate,
+            lte: endDate,
+          },
         },
-      },
-    });
+      });
 
-    const revenue = invoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0);
+      revenue = invoices.reduce((sum, inv) => sum + Number(inv.total || 0), 0);
+    }
 
     return {
       project_summary: projects.filter((p) => p.status === 'in_progress').length,
@@ -268,27 +277,6 @@ export class ReportsService {
     };
   }
 
-  // -------------------------------------------------------------
-  // 3. INVOICE ANALYTICS REPORT
-  // -------------------------------------------------------------
-  async getInvoiceAnalytics() {
-    const invoices = await this.prisma.invoice.findMany({
-      include: { payments: true },
-    });
-
-    // Shared paise-based calculation (same figures as the invoices API)
-    const totals = aggregateInvoiceFinancials(
-      invoices.map((inv) =>
-        computeInvoiceFinancials({ total: inv.total, advance: inv.advance, payments: inv.payments, due_date: inv.due_date }),
-      ),
-    );
-
-    return {
-      total_billed: totals.total_billed,
-      total_paid: totals.total_paid,
-      total_pending: totals.total_balance,
-      total_overpaid: totals.total_overpaid,
-      invoice_count: totals.invoice_count,
-    };
-  }
+  // (3. The unscoped invoice analytics duplicate was removed in RBAC Phase 6.7: GET /api/v1/invoices/analytics
+  // is InvoicesService.getAnalytics, which was always the one served.)
 }
