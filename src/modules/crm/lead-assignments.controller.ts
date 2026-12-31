@@ -3,6 +3,7 @@ import { LeadAssignmentsService } from './lead-assignments.service';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../core/guards/permissions.guard';
 import { Permissions } from '../../core/decorators/permissions.decorator';
+import { CurrentUser } from '../../core/decorators/current-user.decorator';
 
 @Controller('api/v1/lead-assignments')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -11,26 +12,26 @@ export class LeadAssignmentsController {
 
   @Get()
   @Permissions('VIEW_LEADS')
-  async findAll(@Query() query: any) {
-    return this.leadAssignmentsService.findAll(query);
+  async findAll(@CurrentUser() user: any, @Query() query: any) {
+    return this.leadAssignmentsService.findAll(user, query);
   }
 
   @Get(':id')
   @Permissions('VIEW_LEADS')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.leadAssignmentsService.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
+    return this.leadAssignmentsService.findOne(id, user);
   }
 
   @Post()
   @Permissions('MANAGE_LEADS')
-  async create(@Body() body: any) {
-    return this.leadAssignmentsService.create(body);
+  async create(@CurrentUser() user: any, @Body() body: any) {
+    return this.leadAssignmentsService.create(user, body);
   }
 
   @Delete(':id')
   @Permissions('MANAGE_LEADS')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    return this.leadAssignmentsService.remove(id);
+  async remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
+    return this.leadAssignmentsService.remove(id, user);
   }
 }

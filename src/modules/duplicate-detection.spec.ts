@@ -263,7 +263,9 @@ describe('Server duplicate warnings and suggestion list', () => {
 describe('check-duplicates routes: permissions (real controllers and guards)', () => {
   const role = (name: string, permissions: string[]) => ({ name, permissions, deleted_at: null });
   const USERS: Record<string, any> = {
-    staff: { id: 2, username: 'staff', role: role('ACCOUNTS', ['VIEW_CLIENTS']) },
+    staff: { id: 2, username: 'staff', role: role('ACCOUNTS', ['VIEW_CLIENTS', 'MANAGE_CLIENTS']) },
+    // RBAC Phase 6.1: the duplicate check belongs to the create/edit form, so it needs MANAGE_CLIENTS
+    viewer: { id: 6, username: 'viewer', role: role('ACCOUNTS', ['VIEW_CLIENTS']) },
     infra: { id: 3, username: 'ops', role: role('OPS', ['MANAGE_INFRASTRUCTURE']) },
     portal: { id: 4, username: 'client', role: role('CLIENT', []), client_id: 1 },
     member: { id: 5, username: 'member', role: role('TEAM_MEMBER', ['VIEW_TASKS']) },
@@ -302,10 +304,11 @@ describe('check-duplicates routes: permissions (real controllers and guards)', (
     return user ? req.set('x-test-user', user) : req;
   };
 
-  it('clients: VIEW_CLIENTS gets booleans only; portal users and others are refused', async () => {
+  it('clients: MANAGE_CLIENTS gets booleans only; VIEW_CLIENTS alone, portal users and others are refused', async () => {
     const res = await get('/api/v1/clients/check-duplicates?company_name=Royal&email=a@b.c&exclude=3', 'staff').expect(200);
     expect(res.body).toEqual({ company_name: true, email: false, gst_no: false });
     expect(clients.checkDuplicates).toHaveBeenLastCalledWith(expect.objectContaining({ company_name: 'Royal', email: 'a@b.c', exclude: '3' }));
+    await get('/api/v1/clients/check-duplicates?company_name=Royal', 'viewer').expect(403);
     await get('/api/v1/clients/check-duplicates?company_name=Royal', 'portal').expect(403);
     await get('/api/v1/clients/check-duplicates?company_name=Royal', 'member').expect(403);
     await get('/api/v1/clients/check-duplicates?company_name=Royal').expect(401);

@@ -225,7 +225,8 @@ describe('existing filters and scoping are kept next to the search', () => {
       deleted_at: null,
       status: 'new',
       OR: expect.arrayContaining([{ phone: { contains: '98765' } }]),
-      assignments: { some: { sales_exec_id: 12 } },
+      // RBAC Phase 6.3 (approved D1): assigned OR created by the executive, kept apart from the search OR
+      AND: [{ OR: [{ created_by_id: 12 }, { assignments: { some: { sales_exec_id: 12 } } }] }],
     });
   });
 
@@ -241,8 +242,10 @@ describe('existing filters and scoping are kept next to the search', () => {
     await seoService(p1).getKeywords({ id: 8, role: { name: 'SEO_EXECUTIVE' } }, { page: '1', search: 'battery', website: '2' });
     expect(lastWhere(p1, 'sEOKeyword')).toEqual({ website_id: 2, keyword: { contains: 'battery' }, website: { assigned_executive_id: 8 } });
 
-    const p2 = buildPrisma();
+    // Phase 5.6 (LOW-C): the CLIENT user's client is resolved (resolveClientForUser) before scoping
+    const p2 = buildPrisma({ client: { findFirst: jest.fn(async () => ({ id: 4 })), findMany: jest.fn(async () => []) } });
     await seoService(p2).getKeywords({ id: 9, role: { name: 'CLIENT' }, client_id: 4 }, { page: '1', search: 'battery' });
+    expect(p2.client.findFirst).toHaveBeenCalledWith({ where: { id: 4, deleted_at: null } });
     expect(lastWhere(p2, 'sEOKeyword')).toEqual({ keyword: { contains: 'battery' }, website: { client_id: 4 } });
   });
 });

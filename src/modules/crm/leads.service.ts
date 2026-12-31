@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
 import { formatUserResponse } from '../users/user.serializer';
-import { hasAnyRole, isClientUser } from '../../core/utils/role-access.util';
+import { hasEffectivePermission, isClientUser } from '../../core/utils/role-access.util';
 
 /** Longest lead-level "Last Notes" accepted (TEXT column; well under its 64 KB limit in utf8mb4). */
 export const LEAD_NOTES_MAX_LENGTH = 10000;
@@ -47,6 +47,32 @@ const companyPhoneFrom = (body: any): string | null | undefined => {
 
 const leadNotesFrom = (body: any): string | null | undefined =>
   optionalText(body, 'notes', 'Last notes', LEAD_NOTES_MAX_LENGTH);
+
+/**
+ * Lead visibility, shared by leads, lead assignments and lead follow-ups (RBAC Phase 6.1):
+ * users holding VIEW_ALL_LEADS (any active role, built-in or custom; RBAC Phase 6.4 replaced the
+ * SALES_MANAGER role-name rule) and super admins (system bypass, as in PermissionsGuard) see every lead;
+ * other staff see the leads they are assigned to through lead_assignments and, since Phase 6.3
+ * (approved decision D1), the leads they created (leads.created_by_id). VIEW_ALL_LEADS only widens the
+ * scope of routes the user can already reach (VIEW_LEADS / MANAGE_LEADS routes, the proposal lead
+ * picker); it grants no route and no write. VIEW_LEADS and MANAGE_LEADS never widen it. CLIENT users
+ * never reach these routes (PermissionsGuard; no @ClientAccess) and never hold staff permissions.
+ */
+export function canSeeAllLeads(user: any): boolean {
+  return hasEffectivePermission(user, 'VIEW_ALL_LEADS');
+}
+
+/**
+ * Prisma `where` fragment on Lead for the leads this user may see ({} when they see every lead).
+ * Uses a top-level OR: add it with AND (not by spreading) where the query has its own OR, e.g. search.
+ * Without a valid user id it matches nothing (an undefined id would otherwise drop the filter).
+ */
+export function leadVisibilityWhere(user: any): Record<string, any> {
+  if (canSeeAllLeads(user)) return {};
+  const userId = Number(user?.id);
+  if (!Number.isInteger(userId) || userId <= 0) return { id: { in: [] } };
+  return { OR: [{ created_by_id: userId }, { assignments: { some: { sales_exec_id: userId } } }] };
+}
 
 @Injectable()
 export class LeadsService {
@@ -97,6 +123,8 @@ export class LeadsService {
         assigned_at: a.assigned_at ? a.assigned_at.toISOString() : null,
         sales_exec_details: a.sales_exec ? formatUserResponse(a.sales_exec) : null,
       })),
+      /** The creator's user id (RBAC Phase 6.3); null for leads created before it was recorded */
+      created_by: l.created_by_id ?? null,
       created_at: l.created_at ? l.created_at.toISOString() : null,
       updated_at: l.updated_at ? l.updated_at.toISOString() : null,
     };
@@ -122,11 +150,8 @@ export class LeadsService {
     }
 
     if (!this.canSeeAllLeads(user)) {
-      where.assignments = {
-        some: {
-          sales_exec_id: user.id,
-        },
-      };
+      // AND, not a spread: the search above already uses where.OR
+      where.AND = [leadVisibilityWhere(user)];
     }
 
     if (query.all === 'true') {
@@ -187,7 +212,7 @@ export class LeadsService {
   async findProposalOptions(user: any) {
     const where: any = { deleted_at: null };
     if (!this.canSeeAllProposalLeadOptions(user)) {
-      where.assignments = { some: { sales_exec_id: user.id } };
+      where.AND = [leadVisibilityWhere(user)];
     }
     const leads = await this.prisma.lead.findMany({
       where,
@@ -217,19 +242,23 @@ export class LeadsService {
     }));
   }
 
-  /** Proposal lead picker only: the lead list rule plus ADMIN (any active role). */
+  /**
+   * Proposal lead picker: the same rule as the lead list (VIEW_ALL_LEADS or super admin). RBAC Phase
+   * 6.4 removed the extra ADMIN role-name rule: a role needs VIEW_ALL_LEADS to see every lead here
+   * (the route itself still needs a proposal write permission).
+   */
   private canSeeAllProposalLeadOptions(user: any): boolean {
-    return this.canSeeAllLeads(user) || hasAnyRole(user, ['ADMIN']);
+    return this.canSeeAllLeads(user);
   }
 
-  /** Existing list rule: super admins and sales managers (any active role) see every lead; others only assigned ones. */
+  /** Existing list rule: VIEW_ALL_LEADS holders and super admins see every lead; others only created or assigned ones. */
   private canSeeAllLeads(user: any): boolean {
-    return hasAnyRole(user, ['SUPER_ADMIN', 'SALES_MANAGER']) || !!user?.is_superuser;
+    return canSeeAllLeads(user);
   }
 
   async findOne(id: number, user: any) {
     // Same scope as findAll (previously any lead was readable/editable by id). Used by update/remove.
-    const scope = this.canSeeAllLeads(user) ? {} : { assignments: { some: { sales_exec_id: user.id } } };
+    const scope = leadVisibilityWhere(user);
     const lead = await this.prisma.lead.findFirst({
       where: { id, deleted_at: null, ...scope },
       include: {
@@ -280,6 +309,8 @@ export class LeadsService {
         notes,
         documents_given: Array.isArray(body.documents_given) ? body.documents_given : [],
         login_credentials: Array.isArray(body.login_credentials) ? body.login_credentials : [],
+        // Always the authenticated user (any created_by / created_by_id in the request is ignored)
+        created_by_id: user.id,
       },
       include: {
         client: true,
@@ -301,7 +332,8 @@ export class LeadsService {
 
     await this.findOne(id, user);
 
-    // Validated before anything is written; fields that are not sent keep their stored values
+    // Validated before anything is written; fields that are not sent keep their stored values.
+    // created_by_id is never updated: the creator is set once, on create (RBAC Phase 6.3)
     const companyEmail = companyEmailFrom(body);
     const companyPhone = companyPhoneFrom(body);
     const notes = leadNotesFrom(body);
@@ -370,7 +402,7 @@ export class LeadsService {
       throw new ForbiddenException('Clients do not have permission to modify lead data.');
     }
 
-    const scope = this.canSeeAllLeads(user) ? {} : { assignments: { some: { sales_exec_id: user.id } } };
+    const scope = leadVisibilityWhere(user);
     const lead = await this.prisma.lead.findFirst({
       where: { id, deleted_at: null, ...scope },
       include: { client: true },
