@@ -18,7 +18,7 @@ It changes **no existing table, column, index or row**. It inserts no rows, and 
 | File | Purpose | Changes data? |
 |---|---|---|
 | `01-pre-checks.sql` | Go/no-go checks and one baseline number | No (read-only) |
-| `02-migration.sql` | Creates the `holidays` table | Yes (one new, empty table) |
+| `02-migration.sql` | Creates the `holidays` table, then adds its CHECK constraint (2 statements) | Yes (one new, empty table) |
 | `03-post-verification.sql` | Checks columns, types, defaults, indexes, the CHECK constraint, foreign keys, and that nothing else changed | No (read-only) |
 | `04-rollback.sql` | Drops the table, **only while it is empty** (guarded) | Yes (drops the new table) |
 
@@ -38,7 +38,12 @@ It changes **no existing table, column, index or row**. It inserts no rows, and 
   - `holidays_created_by_id_fkey` and `holidays_updated_by_id_fkey` → `users.id`;
   - both ON DELETE SET NULL, ON UPDATE CASCADE. Deleting a user never deletes a holiday.
 
-There is one difference in form only. The Prisma migration adds the foreign keys with `ALTER TABLE` after creating the table, while 02 declares them inside `CREATE TABLE`. The names and rules are identical, and `SHOW CREATE TABLE` gives the same result for both (see "How the package was tested").
+There is one difference in form only. The names and rules are identical, and `SHOW CREATE TABLE` gives the same result for both (see "How the package was tested").
+
+- **The Prisma migration** declares the CHECK inside `CREATE TABLE` and adds the foreign keys with `ALTER TABLE`.
+- **02** declares the foreign keys inside `CREATE TABLE` and adds the CHECK with a second statement, `ALTER TABLE … ADD CONSTRAINT IF NOT EXISTS`.
+
+The reason is phpMyAdmin's SQL editor. Its parser does not understand a `CHECK` inside `CREATE TABLE`, and it marks it with false warnings ("A symbol name was expected! A reserved keyword can not be used as a column name without backquotes" near `CHECK`, then "Unexpected beginning of statement" near `deleted_at`). MariaDB itself accepts both forms. With the CHECK in its own statement, every file in this package shows **no editor warnings** (checked with phpMyAdmin 5.2.3's own parser, sql-parser 5.11.1).
 
 ### One active holiday per date (and soft delete)
 
@@ -61,10 +66,10 @@ There is one difference in form only. The Prisma migration adds the foreign keys
 
 ### How the package was tested (local only, never production)
 
-The test used a throwaway **MariaDB 12.3.4** (the production version) on a local port. Its database was built from the **production structure dump** with synthetic rows only. Results: 32 checks passed, 0 failed.
+The test used a throwaway **MariaDB 12.3.4** (the production version) on a local port. Its database was built from the **production structure dump** with synthetic rows only. Results: 40 checks passed, 0 failed. Every file was also checked with phpMyAdmin 5.2.3's own SQL parser: no editor warnings.
 
 1. `01` ran: every row OK (row 11 INFO).
-2. `02` ran twice without errors (re-run safe).
+2. `02` ran twice without errors (re-run safe; the second run gives only Note 1826). A table created without its CHECK (a run stopped after the first statement) got the CHECK when 02 was run again.
 3. `03` ran: rows 01–09 OK, row 10 `0 / 0`, row 11 = 01 row 11 + 1.
 4. After 02, `01` correctly says STOP on rows 02 (table exists) and 05 (constraint names taken).
 5. The Prisma migration file was applied to a second copy of the same structure:
@@ -130,7 +135,8 @@ phpMyAdmin stops at the first SQL error, and nothing after the error runs. An er
 - **Foreign key checks.** In the SQL tab, keep **"Enable foreign key checks" ticked** for every file.
 - **One file per tab.** Run each file in its own SQL tab: paste the whole file, then click **Go**.
 - **Privileges needed:**
-  - **SELECT and CREATE** for 01–03;
+  - **SELECT** for 01 and 03;
+  - **CREATE and ALTER** for 02 (ALTER adds the CHECK constraint);
   - **DROP** for 04 only.
 - **No editing freeze is needed.** Nothing in the running application reads or writes this table until the new backend is deployed.
 
@@ -165,12 +171,16 @@ phpMyAdmin stops at the first SQL error, and nothing after the error runs. An er
 
 ## A4. Run `02-migration.sql`
 
-Expected: one successful statement (`CREATE TABLE`), no error, no rows inserted.
+Paste the whole file into one SQL tab and click **Go**. The editor shows no warnings.
+
+Expected: two successful statements, `CREATE TABLE` and then `ALTER TABLE` (the CHECK constraint). No error and no rows inserted.
+
+If 02 is run a second time, it changes nothing. MariaDB may show a **Note 1826** "Duplicate CHECK constraint name". That note is expected and is not an error.
 
 | Error | Meaning | What to do |
 |---|---|---|
 | `#1005` / `#150` (foreign key error) | `users.id` is not what 01 checked | Stop. Run 03 and report. Nothing was created; 02 can be re-run after the cause is fixed |
-| `#1142` / `#1044` (command denied) | Missing CREATE privilege | Stop. Check the database user's privileges in hPanel |
+| `#1142` / `#1044` (command denied) | Missing CREATE or ALTER privilege | Stop. Check the database user's privileges in hPanel. If the table was created but the CHECK was not, re-run the **whole** 02 after fixing the privilege: the table is kept and the CHECK is added |
 | anything else | Unexpected | Stop and report the exact message. The running application is unaffected |
 
 ## A5. Run `03-post-verification.sql`
