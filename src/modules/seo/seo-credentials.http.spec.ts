@@ -62,6 +62,8 @@ const createPrisma = () => {
     l && { ...l, website: websites[l.website_id], executive: { id: l.executive_id }, items: items.filter((i) => i.work_log_id === l.id).map((i) => ({ ...i, activity_type: { id: i.activity_type_id, name: 'Profile' } })), proof_files: [] };
   const sameDay = (a: Date, b: Date) => new Date(a).getTime() === new Date(b).getTime();
   const prisma: any = {
+    // Daily logs check their website (Phase 5.3): website 3 is assigned to `exec`
+    sEOWebsite: { findUnique: jest.fn(async ({ where }: any) => websites[where.id] ?? null) },
     sEOCredential: {
       findMany: jest.fn(async ({ where }: any = {}) =>
         creds.filter((c) => !where?.website || websites[c.website_id]?.assigned_executive_id === where.website.assigned_executive_id).map((c) => ({ ...c, website: websites[c.website_id] }))),
@@ -232,7 +234,9 @@ describe('SEO credentials and work-log item passwords (HTTP)', () => {
       const outside = await as('otherExec').post(`${api}/${id}/reveal`).expect(404);
       const missing = await as('otherExec').post(`${api}/999/reveal`).expect(404);
       expect(outside.body).toEqual(missing.body);
-      await as('client').post(`${api}/${id}/reveal`).expect(404);
+      // RBAC Phase 6.1 (F-S4): REVEAL_CREDENTIALS on the CLIENT role is not a CLIENT permission, so the
+      // client is now refused as "missing permission" (403, audited) instead of "outside scope" (404)
+      await as('client').post(`${api}/${id}/reveal`).expect(403);
       await as('member').post(`${api}/${id}/reveal`).expect(404);
       expect(actions().filter((a: string) => a.includes('REVEAL_DENIED'))).toEqual([
         'seo:REVEAL_DENIED:manager-noreveal',
@@ -336,7 +340,10 @@ describe('SEO credentials and work-log item passwords (HTTP)', () => {
       const url = `${api}/${log.id}/items/${log.items[0].id}/reveal`;
       await as('execNoReveal').post(url).expect(403);
       await as('managerNoReveal').post(url).expect(403);
-      for (const user of ['otherExec', 'client', 'member']) await as(user).post(url).expect(404);
+      await as('otherExec').post(url).expect(404);
+      // RBAC Phase 6.1 (F-S4): the CLIENT role's REVEAL_CREDENTIALS is ignored, so the refusal is 403 (audited)
+      await as('client').post(url).expect(403);
+      await as('member').post(url).expect(404);
       // An item id paired with the wrong log is not found either
       await as('exec').post(`${api}/999/items/${log.items[0].id}/reveal`).expect(404);
       expect(actions().filter((a: string) => a.includes('REVEAL_DENIED'))).toEqual([

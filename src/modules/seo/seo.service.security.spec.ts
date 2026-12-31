@@ -15,6 +15,8 @@ const manager = { id: 10, role: { name: 'SEO_MANAGER' } };
 const exec = { id: 20, role: { name: 'SEO_EXECUTIVE' } };
 const otherExec = { id: 21, role: { name: 'SEO_EXECUTIVE' } };
 const member = { id: 30, role: { name: 'TEAM_MEMBER' } };
+// Other staff allowed to read SEO activities (Phase 5.3 read permission)
+const seoViewer = { id: 31, role: { name: 'TEAM_MEMBER', permissions: ['VIEW_SEO_ACTIVITIES'] } };
 const client = { id: 40, client_id: 1, role: { name: 'CLIENT' } };
 const otherClient = { id: 41, client_id: 2, role: { name: 'CLIENT' } };
 
@@ -36,7 +38,7 @@ const buildPrisma = () => ({
   credentialAuditLog: { create: jest.fn(async ({ data }: any) => data) },
   $transaction: jest.fn(),
   sEOTask: {
-    findUnique: jest.fn(async ({ where }: any) => (where.id === 1 ? { id: 1, assigned_executive_id: exec.id } : null)),
+    findUnique: jest.fn(async ({ where }: any) => (where.id === 1 ? { id: 1, assigned_executive_id: exec.id, status: 'pending' } : null)),
     update: jest.fn(async ({ where, data }: any) => ({ id: where.id, ...data })),
   },
   sEOTaskTimeline: { create: jest.fn() },
@@ -46,6 +48,18 @@ const buildPrisma = () => ({
     delete: jest.fn(async () => ({})),
   },
   sEOCredential: { findMany: jest.fn().mockResolvedValue([]) },
+  // Phase 5.6: client logs resolve the CLIENT user's client (resolveClientForUser); the fixture
+  // users' clients 1 and 2 exist and are not deleted
+  client: {
+    findFirst: jest.fn(async ({ where }: any) =>
+      [1, 2].includes(where.id) ? { id: where.id } : null,
+    ),
+    findMany: jest.fn().mockResolvedValue([]),
+  },
+  // Daily logs check their website (Phase 5.3): website 3 is assigned to `exec`
+  sEOWebsite: {
+    findUnique: jest.fn(async ({ where }: any) => (where.id === 3 ? { id: 3, assigned_executive_id: exec.id } : null)),
+  },
 });
 
 describe('SeoService security (Phase 2.2)', () => {
@@ -106,9 +120,13 @@ describe('SeoService security (Phase 2.2)', () => {
     });
 
     it('are blank for clients and other staff', async () => {
-      for (const viewer of [client, member]) {
+      // Since Phase 5.3 other staff read logs only with an SEO read permission; without one, 404
+      await expect(service.getDailyLogById(member, 5)).rejects.toThrow(NotFoundException);
+      for (const viewer of [client, seoViewer]) {
         const result: any = await service.getDailyLogById(viewer, 5);
-        expect(result.items[0].password).toBe('');
+        // Phase 5.6 (LOW-B): client items carry no password field at all; other staff keep ''
+        if (viewer === client) expect(result.items[0]).not.toHaveProperty('password');
+        else expect(result.items[0].password).toBe('');
         expect(result.items[0]).not.toHaveProperty('decrypted_password');
         expect(JSON.stringify(result)).not.toMatch(/s3cret|gcm1/);
       }
@@ -117,7 +135,8 @@ describe('SeoService security (Phase 2.2)', () => {
     it('are blank in list responses for clients', async () => {
       prisma.sEODailyWorkLog.findMany.mockResolvedValue([log()]);
       const rows: any = await service.getDailyLogs(client, { all: 'true' });
-      expect(rows[0].items[0].password).toBe('');
+      // Phase 5.6 (LOW-B): no password field for clients
+      expect(rows[0].items[0]).not.toHaveProperty('password');
       expect(JSON.stringify(rows)).not.toMatch(/s3cret|gcm1/);
     });
   });

@@ -9,6 +9,15 @@ import { PrismaService } from '../../core/prisma.service';
 import { PdfService } from '../../core/pdf.service';
 import { resolveClientForUser } from '../../core/utils/client-scope.util';
 import { hasAnyRole, hasRole, isClientUser } from '../../core/utils/role-access.util';
+import { SEO_CLIENT_SELECT, SEO_USER_SELECT } from '../seo/seo.service';
+
+/** A report's user relation as returned to callers: the SEO_USER_SELECT columns only. */
+function seoUserSummary(user: any) {
+  if (!user) return user;
+  return Object.fromEntries(
+    Object.keys(SEO_USER_SELECT).map((key) => [key, user[key]]),
+  );
+}
 import { CreateSeoReportDto } from './dto/create-seo-report.dto';
 import { UpdateSeoReportDto } from './dto/update-seo-report.dto';
 import {
@@ -37,6 +46,9 @@ export class SeoReportsService {
   // -------------------------------------------------------------
   // Multi-role: any active role counts (role-access.util); SEO_EXECUTIVE narrows only users without a
   // privileged SEO-report ROLE (see SeoService; is_superuser does not lift it, as before)
+  // ADMIN is privileged for SEO reports only (approve, reopen, publish, PDF; the route permissions
+  // still apply). This intentionally differs from SeoService, where ADMIN gets no SEO management or
+  // credential access.
   private static readonly PRIVILEGED_ROLES = ['SUPER_ADMIN', 'SEO_MANAGER', 'ADMIN'];
 
   private isPrivileged(user: any): boolean {
@@ -63,6 +75,14 @@ export class SeoReportsService {
 
     return {
       ...report,
+      // User relations carry only the SEO_USER_SELECT columns (the queries select them; this also
+      // covers any caller that passes a fuller row). Absent or null relations stay as they are.
+      ...('created_by' in report
+        ? { created_by: seoUserSummary(creator) }
+        : {}),
+      ...('approved_by' in report
+        ? { approved_by: seoUserSummary(approver) }
+        : {}),
       client_name: client ? client.name || client.company_name : '',
       company_name: client ? client.company_name || client.name : '',
       website_name: web ? web.website_name : '',
@@ -177,10 +197,10 @@ export class SeoReportsService {
         manually_edited: true,
       },
       include: {
-        client: true,
+        client: { select: SEO_CLIENT_SELECT },
         website: true,
-        created_by: true,
-        approved_by: true,
+        created_by: { select: SEO_USER_SELECT },
+        approved_by: { select: SEO_USER_SELECT },
         keywords: true,
         top_queries: true,
         traffic_sources: true,
@@ -236,10 +256,10 @@ export class SeoReportsService {
       this.prisma.sEOReport.findMany({
         where,
         include: {
-          client: true,
+          client: { select: SEO_CLIENT_SELECT },
           website: true,
-          created_by: true,
-          approved_by: true,
+          created_by: { select: SEO_USER_SELECT },
+          approved_by: { select: SEO_USER_SELECT },
           keywords: true,
           top_queries: true,
           traffic_sources: true,
@@ -267,10 +287,10 @@ export class SeoReportsService {
     const report = await this.prisma.sEOReport.findUnique({
       where: { id },
       include: {
-        client: true,
+        client: { select: SEO_CLIENT_SELECT },
         website: true,
-        created_by: true,
-        approved_by: true,
+        created_by: { select: SEO_USER_SELECT },
+        approved_by: { select: SEO_USER_SELECT },
         keywords: true,
         top_queries: true,
         traffic_sources: true,
@@ -354,10 +374,10 @@ export class SeoReportsService {
       where: { id },
       data: updatePayload,
       include: {
-        client: true,
+        client: { select: SEO_CLIENT_SELECT },
         website: true,
-        created_by: true,
-        approved_by: true,
+        created_by: { select: SEO_USER_SELECT },
+        approved_by: { select: SEO_USER_SELECT },
         keywords: true,
         top_queries: true,
         traffic_sources: true,
@@ -513,10 +533,10 @@ export class SeoReportsService {
     const report = await this.prisma.sEOReport.findUnique({
       where: { id },
       include: {
-        client: true,
+        client: { select: SEO_CLIENT_SELECT },
         website: true,
-        created_by: true,
-        approved_by: true,
+        created_by: { select: SEO_USER_SELECT },
+        approved_by: { select: SEO_USER_SELECT },
         keywords: { orderBy: { id: 'asc' } },
         top_queries: { orderBy: { clicks: 'desc' } },
         traffic_sources: { orderBy: { id: 'asc' } },
@@ -567,7 +587,7 @@ export class SeoReportsService {
   async getReportPdf(id: number, user: any) {
     const report = await this.prisma.sEOReport.findUnique({
       where: { id },
-      include: { client: true },
+      include: { client: { select: SEO_CLIENT_SELECT } },
     });
 
     if (!report) throw new NotFoundException(`SEO Report #${id} not found.`);

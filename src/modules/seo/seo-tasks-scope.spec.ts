@@ -70,6 +70,16 @@ describe("SEO tasks: list and stats keep the caller's access scope", () => {
           async ({ where }: any = {}) =>
             ROWS.filter((r) => matchWhere(r, where)).length,
         ),
+        // Prisma groupBy (by one field, _count._all) over the rows the filter matches
+        groupBy: jest.fn(async ({ by, where }: any) => {
+          const counts = new Map<any, number>();
+          for (const r of ROWS.filter((r) => matchWhere(r, where)))
+            counts.set(r[by[0]], (counts.get(r[by[0]]) ?? 0) + 1);
+          return [...counts].map(([key, n]) => ({
+            [by[0]]: key,
+            _count: { _all: n },
+          }));
+        }),
         findMany: jest.fn(async ({ where, skip = 0, take }: any = {}) => {
           const hits = ROWS.filter((r) => matchWhere(r, where));
           return take === undefined ? hits : hits.slice(skip, skip + take);
