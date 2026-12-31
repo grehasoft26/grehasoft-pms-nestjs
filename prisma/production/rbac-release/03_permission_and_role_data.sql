@@ -31,7 +31,7 @@
 -- Statements identical to prisma/production/rbac-phase64-permission-grants/02-grants.sql (22/22 checks
 -- passed on a throwaway MariaDB 12.3.4). Re-run safe: each statement appends one permission to one role
 -- only if the role is not deleted, stores a JSON array, and does not already hold it.
--- Expected affected rows on a first run: 12 in total (fewer if some grants already exist).
+-- Expected affected rows on a first run: 13 in total (fewer if some grants already exist).
 -- =====================================================================================
 
 START TRANSACTION;

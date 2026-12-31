@@ -51,7 +51,7 @@ already holds.
 | File | Purpose | Changes data? |
 |---|---|---|
 | `01-pre-checks.sql` | Version; target roles exist and store a JSON array; baseline of every role (**save the output**); current holdings; user counts | No |
-| `02-grants.sql` | 12 guarded `JSON_ARRAY_APPEND` updates in one transaction; re-run safe | Yes: 4 rows of `roles` |
+| `02-grants.sql` | 13 guarded `JSON_ARRAY_APPEND` updates in one transaction; re-run safe | Yes: 4 rows of `roles` |
 | `03-post-verification.sql` | Expected flags per role; no unexpected holders; no duplicates; full listing to compare with 01 | No |
 | `04-rollback.sql` | Removes exactly those identifiers from exactly those four roles | Yes: 4 rows of `roles` |
 
@@ -61,7 +61,7 @@ already holds.
 2. Run `01-pre-checks.sql` and save the output.
    - **Go:** CHECK 2 shows 4 rows with `is_deleted = 0` and `json_type = ARRAY`, and CHECK 4 shows zeros.
    - **Stop and review:** any missing or deleted role, a non-array, or an existing holding.
-3. Run `02-grants.sql`. On a first run, expect **12 affected rows** in total.
+3. Run `02-grants.sql`. On a first run, expect **13 affected rows** in total.
 4. Run `03-post-verification.sql`.
    - CHECK 1 must match the comments in the file.
    - CHECKS 2 and 3 must return no rows.

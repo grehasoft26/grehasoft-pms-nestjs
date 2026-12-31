@@ -2,7 +2,7 @@
 -- Run only after 01-pre-checks.sql passed and its CHECK 3 output was saved.
 -- Re-run safe: each statement appends one permission to one role only if the role is not deleted,
 -- stores a JSON array, and does not already hold that permission. No other role or value is touched.
--- Expected affected rows on a first run: 12 in total (or fewer if some grants already exist).
+-- Expected affected rows on a first run: 13 in total (or fewer if some grants already exist).
 
 START TRANSACTION;
 

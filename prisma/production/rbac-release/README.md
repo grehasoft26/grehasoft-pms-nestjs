@@ -17,7 +17,7 @@ in `roles.permissions` (JSON). **There is no permission catalogue table to updat
 | # | Change | Required? | File |
 |---|---|---|---|
 | 1 | `leads.created_by_id INT NULL` + index `leads_created_by_id_idx` + foreign key `leads_created_by_id_fkey` → `users.id` (ON DELETE RESTRICT, ON UPDATE CASCADE). RBAC Phase 6.3, lead creator ownership. Source: `prisma/migrations/20261230100000_add_lead_created_by/migration.sql`. | **Yes**, before the new backend goes live | `02_schema_migrations.sql` |
-| 2 | Phase 6.4 behaviour-preserving grants: six new permissions appended to ADMIN, PROJECT_MANAGER, SALES_MANAGER, SEO_MANAGER (12 additive changes). | **Optional, needs a business go decision** (see §5) | `03_permission_and_role_data.sql` |
+| 2 | Phase 6.4 behaviour-preserving grants: six new permissions appended to ADMIN, PROJECT_MANAGER, SALES_MANAGER, SEO_MANAGER (13 additive changes: ADMIN 5, PROJECT_MANAGER 5, SALES_MANAGER 2, SEO_MANAGER 1). | **Optional, needs a business go decision** (see §5) | `03_permission_and_role_data.sql` |
 
 **Not repeated here (already released earlier, verified as prerequisites by 01 section A):**
 
@@ -35,7 +35,7 @@ code is the `Lead.created_by_id` field and its relation (plus a comment on `User
 | 0 | Backup (see §3) | no | |
 | 1 | `01_pre_migration_checks.sql` | no (read-only) | A: all `OK` · B: `OK`/`INFO` · C: listing (**save it**) · D: 4 target roles, holdings 0 · E: impact listing (review) |
 | 2 | `02_schema_migrations.sql` | yes: one new, empty, nullable column + index + FK | 3 summary rows (column, index, foreign key) |
-| 3 | `03_permission_and_role_data.sql` | yes: `roles.permissions` of 4 roles (**only if approved**) | 12 affected rows on a first run |
+| 3 | `03_permission_and_role_data.sql` | yes: `roles.permissions` of 4 roles (**only if approved**) | 13 affected rows on a first run |
 | 4 | Deploy the new backend, then the new frontend (existing Git push → Hostinger workflow) | | |
 | 5 | `04_post_migration_verification.sql` | no (read-only) | B: `OK` (B06 `INFO` once new leads exist) · I: `OK` · G: as commented (if 03 ran) · L: compare with 01 C |
 | — | `05a_rollback_role_grants.sql` | yes | only to undo 03 (see §7) |
