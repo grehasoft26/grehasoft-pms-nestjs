@@ -9,6 +9,8 @@
 --   B  Lead creator column (02): go/no-go                                     -> every row OK or INFO
 --   C  Baseline of every role's permissions (save it)                         -> listing
 --   D  Optional Phase 6.4 grants (03): target roles and current holdings      -> review
+--      (targets: ADMIN, PROJECT_MANAGER, SEO_MANAGER. SALES_MANAGER is OPTIONAL: production has none,
+--       03 neither creates it nor grants to it; it may be created later through Role Management)
 --   E  Behaviour-change impact (Phases 6.5-6.7, no SQL change): which roles   -> review with the
 --      rely on a rule that the new backend removes                               business owner
 --
@@ -115,11 +117,12 @@ FROM roles
 ORDER BY id;
 
 -- ---------------------------------------------------------------- D. optional Phase 6.4 grants (for 03)
--- D1: the four target roles exist, are not deleted, and store a JSON array.
--- Expect 4 rows, each with is_deleted = 0 and json_type = 'ARRAY'. Missing/renamed/deleted: review 03 first.
+-- D1: the three target roles of 03 exist, are not deleted, and store a JSON array.
+-- Expect 3 rows (ADMIN, PROJECT_MANAGER, SEO_MANAGER), each with is_deleted = 0 and json_type = 'ARRAY'.
+-- Missing/renamed/deleted: 03 skips that role safely (0 rows), but review the decision before running 03.
 SELECT id, name, deleted_at IS NOT NULL AS is_deleted, JSON_TYPE(permissions) AS json_type
 FROM roles
-WHERE name IN ('ADMIN', 'PROJECT_MANAGER', 'SALES_MANAGER', 'SEO_MANAGER')
+WHERE name IN ('ADMIN', 'PROJECT_MANAGER', 'SEO_MANAGER')
 ORDER BY id;
 
 -- D2: which of the six Phase 6.4 permissions each role already holds (expect all 0 before 03 runs).
@@ -139,8 +142,17 @@ SELECT r.name,
   (SELECT COUNT(*) FROM user_roles ur JOIN users u ON u.id = ur.user_id
      WHERE ur.role_id = r.id AND u.deleted_at IS NULL) AS user_roles_rows
 FROM roles r
-WHERE r.name IN ('ADMIN', 'PROJECT_MANAGER', 'SALES_MANAGER', 'SEO_MANAGER')
+WHERE r.name IN ('ADMIN', 'PROJECT_MANAGER', 'SEO_MANAGER')
 ORDER BY r.id;
+
+-- D4: SALES_MANAGER is OPTIONAL (information only, never a STOP). Production has never had this role;
+-- 03 does not create it and grants it nothing. It may be created later through Role Management, where
+-- an administrator chooses its permissions (e.g. VIEW_ALL_LEADS for every lead, VIEW_ALL_CLIENTS for the
+-- full client picker). Expected today: 0. If it shows 1, the role was created since: 03 still leaves it
+-- untouched; give it its permissions through Role Management.
+SELECT 'D4 SALES_MANAGER role present (optional; 03 never touches it)' AS check_name,
+       COUNT(*) AS actual, 'INFO' AS status
+  FROM roles WHERE name = 'SALES_MANAGER' AND deleted_at IS NULL;
 
 -- ---------------------------------------------------------------- E. behaviour-change impact (review only)
 -- The new backend removes these implicit rules ON PURPOSE (approved Phases 6.5-6.7). No SQL in this

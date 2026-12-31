@@ -17,7 +17,7 @@ in `roles.permissions` (JSON). **There is no permission catalogue table to updat
 | # | Change | Required? | File |
 |---|---|---|---|
 | 1 | `leads.created_by_id INT NULL` + index `leads_created_by_id_idx` + foreign key `leads_created_by_id_fkey` → `users.id` (ON DELETE RESTRICT, ON UPDATE CASCADE). RBAC Phase 6.3, lead creator ownership. Source: `prisma/migrations/20261230100000_add_lead_created_by/migration.sql`. | **Yes**, before the new backend goes live | `02_schema_migrations.sql` |
-| 2 | Phase 6.4 behaviour-preserving grants: six new permissions appended to ADMIN, PROJECT_MANAGER, SALES_MANAGER, SEO_MANAGER (13 additive changes: ADMIN 5, PROJECT_MANAGER 5, SALES_MANAGER 2, SEO_MANAGER 1). | **Optional, needs a business go decision** (see §5) | `03_permission_and_role_data.sql` |
+| 2 | Phase 6.4 behaviour-preserving grants: six new permissions appended to the existing ADMIN, PROJECT_MANAGER and SEO_MANAGER roles (11 additive changes: ADMIN 5, PROJECT_MANAGER 5, SEO_MANAGER 1). SALES_MANAGER does not exist in production and is not touched (see §5). | **Optional, needs a business go decision** (see §5) | `03_permission_and_role_data.sql` |
 
 **Not repeated here (already released earlier, verified as prerequisites by 01 section A):**
 
@@ -33,9 +33,9 @@ code is the `Lead.created_by_id` field and its relation (plus a comment on `User
 | Order | File | Changes data? | Expected result |
 |---|---|---|---|
 | 0 | Backup (see §3) | no | |
-| 1 | `01_pre_migration_checks.sql` | no (read-only) | A: all `OK` · B: `OK`/`INFO` · C: listing (**save it**) · D: 4 target roles, holdings 0 · E: impact listing (review) |
+| 1 | `01_pre_migration_checks.sql` | no (read-only) | A: all `OK` · B: `OK`/`INFO` · C: listing (**save it**) · D: 3 target roles, holdings 0; D4 SALES_MANAGER `INFO` (0 expected) · E: impact listing (review) |
 | 2 | `02_schema_migrations.sql` | yes: one new, empty, nullable column + index + FK | 3 summary rows (column, index, foreign key) |
-| 3 | `03_permission_and_role_data.sql` | yes: `roles.permissions` of 4 roles (**only if approved**) | 13 affected rows on a first run |
+| 3 | `03_permission_and_role_data.sql` | yes: `roles.permissions` of 3 roles (**only if approved**) | 11 affected rows on a first run |
 | 4 | Deploy the new backend, then the new frontend (existing Git push → Hostinger workflow) | | |
 | 5 | `04_post_migration_verification.sql` | no (read-only) | B: `OK` (B06 `INFO` once new leads exist) · I: `OK` · G: as commented (if 03 ran) · L: compare with 01 C |
 | — | `05a_rollback_role_grants.sql` | yes | only to undo 03 (see §7) |
@@ -47,7 +47,7 @@ Notes on the order:
   lead query fails without it. The currently deployed backend keeps working after 02 (it never reads the column), so
   02 can run any time before the deployment.
 - **03, if approved, runs in the same maintenance window**, straight after the backend deployment (or before it: the
-  current backend ignores unknown identifiers). Between the deployment and 03, those four roles lack the behaviour
+  current backend ignores unknown identifiers). Between the deployment and 03, those three roles lack the behaviour
   listed in §5.
 - 04 can run straight after 02/03 too; row B06 is `OK` (0) until the new backend creates leads.
 - The rollback scripts are split into 05a and 05b (instead of one `05_rollback.sql`) so that one part can never be
@@ -73,15 +73,22 @@ The Phase 6.4 backend replaced role-name rules with six permissions. No role hol
 
 | Permission | Granted by 03 to | Behaviour it preserves |
 |---|---|---|
-| `VIEW_ALL_LEADS` | SALES_MANAGER, ADMIN | sales managers see every lead; ADMIN keeps the all-lead **proposal lead picker** (ADMIN still has no lead pages) |
-| `VIEW_ALL_CLIENTS` | PROJECT_MANAGER, SALES_MANAGER, SEO_MANAGER | full client selection lists |
+| `VIEW_ALL_LEADS` | ADMIN | ADMIN keeps the all-lead **proposal lead picker** (ADMIN still has no lead pages) |
+| `VIEW_ALL_CLIENTS` | PROJECT_MANAGER, SEO_MANAGER | full client selection lists |
 | `MANAGE_ALL_PROJECT_TASKS` | ADMIN, PROJECT_MANAGER | edit any task field and delete tasks in accessible projects |
 | `MODERATE_TASK_COMMENTS` | ADMIN, PROJECT_MANAGER | edit/delete others' task comments |
 | `MODERATE_TASK_FILES` | ADMIN, PROJECT_MANAGER | delete others' task files |
 | `REVIEW_TASKS` | ADMIN, PROJECT_MANAGER | review task files (together with MANAGE_PROJECTS) |
 
 - Approved requirement: the Phase 6.4 brief asked for exactly this separate, not-applied mapping.
-- Additive only: nothing is removed; no user, `user_roles` row, custom role or role name changes.
+- **SALES_MANAGER is optional.** Production has never had a SALES_MANAGER role, so the mapping's two SALES_MANAGER
+  grants (VIEW_ALL_LEADS, VIEW_ALL_CLIENTS) were removed from 03. 03 does not create the role and grants it nothing;
+  a missing role cannot make 03 fail or stop half-way (each statement simply matches no row). The role may be
+  created later through Role Management, where an administrator picks its permissions: `VIEW_LEADS`/`MANAGE_LEADS`
+  for the lead pages, plus `VIEW_ALL_LEADS` to see every lead instead of only created/assigned ones, and
+  `VIEW_ALL_CLIENTS` for the full client picker. 01 row D4 reports whether it exists (`INFO`, never a STOP); 04 and
+  05a never touch it.
+- Additive only: nothing is removed; no user, `user_roles` row, custom role or role name changes, and no role is created.
 - 03 skips deleted roles, non-array permissions and permissions a role already holds; re-run safe.
 - **Do not assume production matches local data.** Review 01 D1/D2 first: if a role was renamed, deleted or already
   holds one of these, review the mapping before running 03.
@@ -112,7 +119,7 @@ holds it until an administrator grants it.
 
 - **Application rollback (recommended path):** redeploy the previous backend and frontend commits. The database can stay
   as it is: the previous backend never reads `leads.created_by_id`, and ignores the new permission identifiers.
-- **05a** removes only what 03 appended, only from those four roles. It would also remove an identifier someone later
+- **05a** removes only what 03 appended, only from those three roles (never from SALES_MANAGER). It would also remove an identifier someone later
   granted to those roles on purpose: compare with the saved 01 C first.
 - **05b** drops the column only while **no lead has a recorded creator** (guarded: it stops with error #1242 otherwise,
   and #1054 if the column is already gone). Once the new backend has created leads, dropping the column would destroy
@@ -127,7 +134,8 @@ holds it until an administrator grants it.
 - Every role stores a JSON array (A7); `user_roles` mirrors `users.role_id` (A8).
 - `leads.created_by_id`, its index and constraint do **not** exist yet (B05–B07). If they do, 02 was run before:
   run 04; if B01–B07 are `OK`, nothing more is needed for 02.
-- The four target roles of 03 exist and hold none of the six permissions (D1, D2).
+- The three target roles of 03 (ADMIN, PROJECT_MANAGER, SEO_MANAGER) exist and hold none of the six permissions
+  (D1, D2). SALES_MANAGER is not required (D4, `INFO`).
 
 ## 9. If a check says STOP / verification FAILs
 
@@ -141,8 +149,10 @@ holds it until an administrator grants it.
 
 ## 10. Sources
 
-`02`, `03`, `05a`, `05b` contain statements identical to the individually reviewed packages
-`prisma/production/lead-created-by/` and `prisma/production/rbac-phase64-permission-grants/` (tested on a throwaway
-MariaDB 12.3.4 built from the production structure dump: 22/22 grant checks). Use **either** this package **or** those
-two, not both (all statements are re-run safe anyway). The new read-only queries in 01 (sections A, E) and 04
-(section I) are plain `information_schema`/`JSON_SEARCH` selects that were reviewed but not executed anywhere.
+`02` and `05b` contain statements identical to `prisma/production/lead-created-by/`. `03` and `05a` contain the
+statements of `prisma/production/rbac-phase64-permission-grants/` (tested on a throwaway MariaDB 12.3.4 built from the
+production structure dump: 22/22 grant checks) **with every SALES_MANAGER statement or role-list entry removed**; the
+remaining statements are unchanged. **For production, use this package, not `rbac-phase64-permission-grants/`:** that
+package still lists SALES_MANAGER (a no-op today, but its rollback would strip a SALES_MANAGER role created later).
+The new read-only queries in 01 (sections A, D4, E), 04 (section I) and the adjusted 04 G1/G2 role lists are plain
+`information_schema`/`JSON_SEARCH` selects that were reviewed but not executed anywhere.

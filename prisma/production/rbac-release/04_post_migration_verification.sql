@@ -110,24 +110,26 @@ SELECT 'I7 roles rows (INFO: must equal 01 result set C row count; the release a
 -- ---------------------------------------------------------------- G. Phase 6.4 grants (only if 03 ran)
 -- G1: the expected grants. Expect every value = 1 for the listed role, and is_array = 1.
 SELECT name, JSON_TYPE(permissions) = 'ARRAY' AS is_array,
-  JSON_SEARCH(permissions, 'one', 'VIEW_ALL_LEADS')           IS NOT NULL AS view_all_leads,           -- expect 1: ADMIN, SALES_MANAGER
-  JSON_SEARCH(permissions, 'one', 'VIEW_ALL_CLIENTS')         IS NOT NULL AS view_all_clients,         -- expect 1: PROJECT_MANAGER, SALES_MANAGER, SEO_MANAGER
+  JSON_SEARCH(permissions, 'one', 'VIEW_ALL_LEADS')           IS NOT NULL AS view_all_leads,           -- expect 1: ADMIN
+  JSON_SEARCH(permissions, 'one', 'VIEW_ALL_CLIENTS')         IS NOT NULL AS view_all_clients,         -- expect 1: PROJECT_MANAGER, SEO_MANAGER
   JSON_SEARCH(permissions, 'one', 'MANAGE_ALL_PROJECT_TASKS') IS NOT NULL AS manage_all_project_tasks, -- expect 1: ADMIN, PROJECT_MANAGER
   JSON_SEARCH(permissions, 'one', 'MODERATE_TASK_COMMENTS')   IS NOT NULL AS moderate_task_comments,   -- expect 1: ADMIN, PROJECT_MANAGER
   JSON_SEARCH(permissions, 'one', 'MODERATE_TASK_FILES')      IS NOT NULL AS moderate_task_files,      -- expect 1: ADMIN, PROJECT_MANAGER
   JSON_SEARCH(permissions, 'one', 'REVIEW_TASKS')             IS NOT NULL AS review_tasks              -- expect 1: ADMIN, PROJECT_MANAGER
 FROM roles
-WHERE name IN ('ADMIN', 'PROJECT_MANAGER', 'SALES_MANAGER', 'SEO_MANAGER')
+WHERE name IN ('ADMIN', 'PROJECT_MANAGER', 'SEO_MANAGER')
 ORDER BY id;
+-- (3 rows. SALES_MANAGER does not exist in production and is not a target of 03.)
 
 -- G2: no unexpected grant. Expect 0 rows.
-SELECT name, 'VIEW_ALL_LEADS' AS permission FROM roles WHERE JSON_SEARCH(permissions, 'one', 'VIEW_ALL_LEADS') IS NOT NULL AND name NOT IN ('ADMIN', 'SALES_MANAGER')
-UNION ALL SELECT name, 'VIEW_ALL_CLIENTS' FROM roles WHERE JSON_SEARCH(permissions, 'one', 'VIEW_ALL_CLIENTS') IS NOT NULL AND name NOT IN ('PROJECT_MANAGER', 'SALES_MANAGER', 'SEO_MANAGER')
+SELECT name, 'VIEW_ALL_LEADS' AS permission FROM roles WHERE JSON_SEARCH(permissions, 'one', 'VIEW_ALL_LEADS') IS NOT NULL AND name NOT IN ('ADMIN')
+UNION ALL SELECT name, 'VIEW_ALL_CLIENTS' FROM roles WHERE JSON_SEARCH(permissions, 'one', 'VIEW_ALL_CLIENTS') IS NOT NULL AND name NOT IN ('PROJECT_MANAGER', 'SEO_MANAGER')
 UNION ALL SELECT name, 'MANAGE_ALL_PROJECT_TASKS' FROM roles WHERE JSON_SEARCH(permissions, 'one', 'MANAGE_ALL_PROJECT_TASKS') IS NOT NULL AND name NOT IN ('ADMIN', 'PROJECT_MANAGER')
 UNION ALL SELECT name, 'MODERATE_TASK_COMMENTS' FROM roles WHERE JSON_SEARCH(permissions, 'one', 'MODERATE_TASK_COMMENTS') IS NOT NULL AND name NOT IN ('ADMIN', 'PROJECT_MANAGER')
 UNION ALL SELECT name, 'MODERATE_TASK_FILES' FROM roles WHERE JSON_SEARCH(permissions, 'one', 'MODERATE_TASK_FILES') IS NOT NULL AND name NOT IN ('ADMIN', 'PROJECT_MANAGER')
 UNION ALL SELECT name, 'REVIEW_TASKS' FROM roles WHERE JSON_SEARCH(permissions, 'one', 'REVIEW_TASKS') IS NOT NULL AND name NOT IN ('ADMIN', 'PROJECT_MANAGER');
 -- Note: a custom role granted one of these deliberately through Role Management also appears here; that is expected.
+-- The same applies to a SALES_MANAGER role created later through Role Management and given VIEW_ALL_LEADS/VIEW_ALL_CLIENTS.
 
 -- G3: no duplicates were created. Expect 0 rows.
 SELECT r.name, jt.p, COUNT(*) AS occurrences
