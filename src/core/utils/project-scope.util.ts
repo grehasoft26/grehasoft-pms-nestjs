@@ -1,4 +1,4 @@
-import { hasAnyRole, isClientUser, isSuperAdmin } from './role-access.util';
+import { hasEffectivePermission, isClientUser, isSuperAdmin } from './role-access.util';
 import { resolveClientForUser } from './client-scope.util';
 
 // Re-exported: the one multi-role-aware CLIENT check (role-access.util)
@@ -12,19 +12,39 @@ export { isClientUser };
  * - Everyone else: projects they are a member of, manage (project_manager_id) or created.
  *   This is the definition the task-files list and the team-member dashboard already used.
  *
- * Holding MANAGE_PROJECTS / MANAGE_TASKS or an ADMIN / PROJECT_MANAGER role does not widen
- * the scope; those only decide what a user may do inside projects they can access.
+ * Holding MANAGE_PROJECTS / MANAGE_TASKS / MANAGE_ALL_PROJECT_TASKS / MODERATE_TASK_* / REVIEW_TASKS
+ * (or any role) does not widen the scope; those only decide what a user may do inside projects they
+ * can access.
  */
 
 /** Matches no rows (Prisma treats `in: []` as always false). */
 export const NO_PROJECTS = { id: { in: [] as number[] } };
 
-/** Roles that existing task/comment/review rules treat as project managers (unchanged). */
-export const PROJECT_MANAGER_ROLE_NAMES = ['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER'];
+/*
+ * Task manager powers (RBAC Phase 6.4). They replaced the SUPER_ADMIN / ADMIN / PROJECT_MANAGER
+ * role-name rule (isProjectManagerRole): each power is now its own permission, from any active role
+ * (built-in or custom), plus the super-admin system bypass. None of them widens project scope: every
+ * caller checks the project scope above first.
+ */
 
-/** is_superuser, or any active role among PROJECT_MANAGER_ROLE_NAMES (primary or secondary). */
-export function isProjectManagerRole(user: any): boolean {
-  return !!user?.is_superuser || hasAnyRole(user, PROJECT_MANAGER_ROLE_NAMES);
+/** Edit any field of any task (incl. assignees and board order) and delete tasks: MANAGE_ALL_PROJECT_TASKS. */
+export function canManageAllProjectTasks(user: any): boolean {
+  return hasEffectivePermission(user, 'MANAGE_ALL_PROJECT_TASKS');
+}
+
+/** Edit or delete other users' task comments: MODERATE_TASK_COMMENTS. */
+export function canModerateTaskComments(user: any): boolean {
+  return hasEffectivePermission(user, 'MODERATE_TASK_COMMENTS');
+}
+
+/** Delete task files uploaded by other users: MODERATE_TASK_FILES. */
+export function canModerateTaskFiles(user: any): boolean {
+  return hasEffectivePermission(user, 'MODERATE_TASK_FILES');
+}
+
+/** Review (approve / request changes on) task files: REVIEW_TASKS. */
+export function canReviewTasks(user: any): boolean {
+  return hasEffectivePermission(user, 'REVIEW_TASKS');
 }
 
 /** Project `where` fragment for staff (non-client) users; null means unrestricted. */

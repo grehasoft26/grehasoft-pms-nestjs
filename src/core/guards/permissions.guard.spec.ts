@@ -104,8 +104,11 @@ describe('PermissionsGuard', () => {
       expect(() => clientRoute({ role: role('TEAM_MEMBER', ['VIEW_DASHBOARD']) }, ['VIEW_TASKS'])).toThrow(ForbiddenException);
     });
 
-    it('a CLIENT whose role actually holds the permission still passes unmarked routes', () => {
-      expect(check({ role: role('CLIENT', ['VIEW_FINANCIAL_REPORTS']) }, ['VIEW_FINANCIAL_REPORTS'])).toBe(true);
+    // RBAC Phase 6.1 (F-S4) reverses the earlier rule: a staff permission stored on the CLIENT role no
+    // longer opens a staff route (it used to pass). Only @ClientAccess() routes are open to a CLIENT.
+    it('a CLIENT whose role holds a staff permission is still refused on unmarked routes (Phase 6.1)', () => {
+      expect(() => check({ role: role('CLIENT', ['VIEW_FINANCIAL_REPORTS']) }, ['VIEW_FINANCIAL_REPORTS'])).toThrow(ForbiddenException);
+      expect(clientRoute({ role: role('CLIENT', ['VIEW_FINANCIAL_REPORTS']) }, ['VIEW_TASKS'])).toBe(true);
     });
   });
 

@@ -118,7 +118,16 @@ export class UsersService {
     // roles / role_names / role_permissions list every active assigned role (see user.serializer);
     // effective access is what the backend guards actually allow (catalog permissions only)
     const withRoles = attachActiveRoles(freshUser);
-    return { ...formatUserResponse(withRoles), ...getEffectiveAccess(withRoles) };
+    const access = getEffectiveAccess(withRoles);
+    const body = { ...formatUserResponse(withRoles), ...access };
+    // CLIENT (client portal) users: the session must not advertise more than the backend allows.
+    // No superuser flag (clients never get the super-admin bypass) and no staff permissions in the
+    // legacy role_permissions field (only the portal-safe permissions the guards honour).
+    if (isClientUser(withRoles)) {
+      body.is_superuser = false;
+      body.role_permissions = access.effective_permissions;
+    }
+    return body;
   }
 
   async updateProfile(user: any, body: any, file?: any) {
@@ -174,29 +183,46 @@ export class UsersService {
     return { message: 'Password updated successfully' };
   }
 
+  /**
+   * Project Manager picker (project create/edit form; the route requires MANAGE_PROJECTS).
+   * Active, non-deleted staff holding PROJECT_MANAGER or SUPER_ADMIN (primary or active secondary
+   * role); never a CLIENT account. Only what the picker shows: id, name, username (RBAC Phase 6.1:
+   * email, role, is_active and last_login are no longer returned).
+   */
   async findProjectManagers() {
     const eligibleRoles = ['PROJECT_MANAGER', 'SUPER_ADMIN'];
-    const pms = await this.prisma.user.findMany({
+    return this.prisma.user.findMany({
       where: {
         deleted_at: null,
         is_active: true,
-        // Primary role or an active secondary role
-        ...usersWithRoleNamesWhere(eligibleRoles),
+        // Primary role or an active secondary role; staff only
+        AND: [usersWithRoleNamesWhere(eligibleRoles), usersNotClientWhere()],
       },
-      include: { role: true },
+      select: { id: true, name: true, username: true },
       orderBy: { name: 'asc' },
     });
-
-    return pms.map((user) => ({
-      id: user.id,
-      name: user.name,
-      username: user.username,
-      email: user.email,
-      role: user.role_id,
-      is_active: user.is_active,
-      last_login: user.last_login ? user.last_login.toISOString() : null,
-    }));
   }
+
+  /**
+   * Lead assignee picker (RBAC Phase 6.7; the route requires MANAGE_LEADS, not MANAGE_USERS). The same
+   * eligibility the Leads page used through GET /users/ (?all=true&role_name=SALES_EXECUTIVE,SALES_MANAGER
+   * &is_active=true): active, non-deleted users holding SALES_EXECUTIVE or SALES_MANAGER as their primary or an
+   * active secondary role; never a CLIENT account. Only what the picker shows: id, name, username.
+   */
+  async findLeadAssignees() {
+    return this.prisma.user.findMany({
+      where: {
+        deleted_at: null,
+        is_active: true,
+        AND: [usersWithRoleNamesWhere([...UsersService.LEAD_ASSIGNEE_ROLE_NAMES]), usersNotClientWhere()],
+      },
+      select: { id: true, name: true, username: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  /** Assignee eligibility of the lead assignment picker (unchanged from the previous /users/ filter). */
+  static readonly LEAD_ASSIGNEE_ROLE_NAMES = ['SALES_EXECUTIVE', 'SALES_MANAGER'] as const;
 
   async findAll(query: { department?: string; role?: string; role_name?: string; is_active?: string; search?: string; page?: string; limit?: string; all?: string }) {
     const where: any = { deleted_at: null };

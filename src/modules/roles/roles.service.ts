@@ -1,10 +1,12 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../core/prisma.service';
-import { getActiveRolePermissions, getAssignedRoles, isSuperAdmin, isSuperAdminRole } from '../../core/utils/role-access.util';
+import { getActiveRolePermissions, getAssignedRoles, isClientRole, isSuperAdmin, isSuperAdminRole } from '../../core/utils/role-access.util';
 import {
+  CLIENT_ROLE_ALLOWED_PERMISSIONS,
   PERMISSION_CATEGORIES,
   PERMISSION_DEFINITIONS,
   credentialPermissionsIn,
+  isClientRoleAllowedPermission,
   isBuiltInRoleName,
   isCredentialPermission,
   isKnownPermission,
@@ -97,6 +99,7 @@ export class RolesService {
     if (isBuiltInRoleName(name) && !isSuperAdmin(reqUser)) {
       throw new ForbiddenException(`The ${name} role name is reserved for the built-in role.`);
     }
+    this.assertClientRolePermissions({ name }, permissions);
 
     // roles.name is unique across active AND soft-deleted rows (case-insensitive collation)
     const existing = await this.prisma.role.findFirst({ where: { name } });
@@ -158,6 +161,7 @@ export class RolesService {
     if (description !== undefined) data.description = description;
     if (body?.permissions !== undefined) {
       data.permissions = this.normalizePermissions(body.permissions);
+      this.assertClientRolePermissions(role, data.permissions);
       this.assertCanGrant(reqUser, data.permissions, Array.isArray(role.permissions) ? (role.permissions as string[]) : []);
     }
 
@@ -220,6 +224,22 @@ export class RolesService {
     const notHeld = permissions.filter((p) => !before.has(p) && !held.has(p));
     if (notHeld.length > 0) {
       throw new ForbiddenException(`You cannot grant permissions you do not have: ${notHeld.join(', ')}.`);
+    }
+  }
+
+  /**
+   * The CLIENT role (client portal users) may hold only CLIENT_ROLE_ALLOWED_PERMISSIONS: staff
+   * permissions are refused (400) for everyone, super admins included, on create and on update.
+   * Access resolution ignores them for CLIENT users too (role-access.util), so this keeps stored
+   * role data consistent with what is enforced.
+   */
+  private assertClientRolePermissions(role: { name?: string | null }, permissions: string[]) {
+    if (!isClientRole(role)) return;
+    const refused = permissions.filter((p) => !isClientRoleAllowedPermission(p));
+    if (refused.length > 0) {
+      throw new BadRequestException(
+        `The CLIENT role cannot hold staff permissions: ${refused.join(', ')}. Allowed: ${CLIENT_ROLE_ALLOWED_PERMISSIONS.join(', ')}.`,
+      );
     }
   }
 

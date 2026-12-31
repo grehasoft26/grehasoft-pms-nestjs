@@ -40,10 +40,21 @@ export class UsersController {
     return this.usersService.changePassword(user, body);
   }
 
+  // Project Manager picker of the project create/edit form: same permission as saving a project
   @Get('project-managers')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('MANAGE_PROJECTS')
   async getProjectManagers() {
     return this.usersService.findProjectManagers();
+  }
+
+  // Lead assignee picker of the Leads page (RBAC Phase 6.7): same permission as assigning a lead, minimal
+  // fields only; the user list below keeps requiring MANAGE_USERS. Declared before ':id'. No @ClientAccess.
+  @Get('lead-assignees')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @Permissions('MANAGE_LEADS')
+  async getLeadAssignees() {
+    return this.usersService.findLeadAssignees();
   }
 
   @Get()

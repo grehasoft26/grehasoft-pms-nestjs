@@ -34,19 +34,25 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated');
     }
 
-    // Superuser bypass: is_superuser flag or the ACTIVE built-in SUPER_ADMIN role
-    if (isSuperAdmin(user)) {
-      return true;
+    // CLIENT users may call only permission-protected routes explicitly marked @ClientAccess()
+    // (client-portal routes whose services scope CLIENT callers to their own client). Every other
+    // permission-protected route is refused, whatever permissions the CLIENT role holds: client
+    // portal isolation never depends on role data. Checked before the super-admin bypass, so a
+    // client identity cannot use it (isSuperAdmin is also false for CLIENT users). Routes without
+    // @Permissions returned above and keep their own checks (heartbeat, profile, client portal).
+    if (isClientUser(user)) {
+      const clientAccess = this.reflector.getAllAndOverride<boolean>(CLIENT_ACCESS_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (clientAccess === true) {
+        return true;
+      }
+      throw new ForbiddenException('You do not have permission to perform this action.');
     }
 
-    // CLIENT users may call only routes explicitly marked @ClientAccess() (client-portal routes
-    // whose services scope CLIENT callers to their own client). Previously any VIEW_-only route
-    // was open to CLIENT, including writes and company-wide reports.
-    const clientAccess = this.reflector.getAllAndOverride<boolean>(CLIENT_ACCESS_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (clientAccess === true && isClientUser(user)) {
+    // Superuser bypass: is_superuser flag or the ACTIVE built-in SUPER_ADMIN role
+    if (isSuperAdmin(user)) {
       return true;
     }
 

@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma.service';
-import { DEACTIVATED_ROLE_MESSAGE, USER_ROLES_INCLUDE, applyRoleStatus, attachActiveRoles } from '../utils/role-access.util';
+import { DEACTIVATED_ROLE_MESSAGE, USER_ROLES_INCLUDE, applyRoleStatus, attachActiveRoles, isClientUser } from '../utils/role-access.util';
 import { requireJwtSecret } from '../utils/jwt-secret.util';
 
 @Injectable()
@@ -54,6 +54,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     // user.role stays the primary role; user.roles = every active assigned role (deleted ones dropped)
-    return attachActiveRoles(active);
+    const authenticated = attachActiveRoles(active);
+    // A CLIENT (client portal identity) never carries the superuser flag on a request: services that
+    // read user.is_superuser directly must not treat a client as a super admin (RBAC Phase 6.1)
+    if (isClientUser(authenticated)) authenticated.is_superuser = false;
+    return authenticated;
   }
 }
