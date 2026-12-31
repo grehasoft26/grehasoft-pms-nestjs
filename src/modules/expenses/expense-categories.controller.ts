@@ -10,22 +10,35 @@ import { Permissions } from '../../core/decorators/permissions.decorator';
 export class ExpenseCategoriesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
+  // RBAC Phase 6.7: MANAGE_EXPENSES controls Expense Categories; MANAGE_SETTINGS no longer grants any of these
+  // routes. The list also stays readable with VIEW_EXPENSES: the expense list's category filter and labels use it.
   @Get()
-  @Permissions('VIEW_EXPENSES', 'MANAGE_EXPENSES', 'MANAGE_SETTINGS')
+  @Permissions('VIEW_EXPENSES', 'MANAGE_EXPENSES')
   async findAll() {
     return this.expensesService.findAllCategories();
   }
 
   @Post()
-  @Permissions('MANAGE_EXPENSES', 'MANAGE_SETTINGS')
+  @Permissions('MANAGE_EXPENSES')
   async create(@Body() dto: CreateExpenseCategoryDto) {
     return this.expensesService.createCategory(dto);
   }
 
+  // One HTTP method per handler: stacked @Put/@Patch on a single method registered only PUT (the decorator applied
+  // last wins), so the frontend's PATCH (services/expensesApi.ts) got 404. PUT is kept for compatibility; both call
+  // the same unchanged service update with the same DTO and permission.
   @Put([':id', ':id/'])
-  @Patch([':id', ':id/'])
-  @Permissions('MANAGE_EXPENSES', 'MANAGE_SETTINGS')
+  @Permissions('MANAGE_EXPENSES')
   async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreateExpenseCategoryDto,
+  ) {
+    return this.expensesService.updateCategory(id, dto);
+  }
+
+  @Patch([':id', ':id/'])
+  @Permissions('MANAGE_EXPENSES')
+  async partialUpdate(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: CreateExpenseCategoryDto,
   ) {
@@ -34,7 +47,7 @@ export class ExpenseCategoriesController {
 
   @Delete([':id', ':id/'])
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Permissions('MANAGE_EXPENSES', 'MANAGE_SETTINGS')
+  @Permissions('MANAGE_EXPENSES')
   async remove(@Param('id', ParseIntPipe) id: number) {
     return this.expensesService.deleteCategory(id);
   }
