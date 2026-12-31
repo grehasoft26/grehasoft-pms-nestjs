@@ -3,8 +3,8 @@ import { PrismaService } from '../../core/prisma.service';
 import { ProgressAggregationService } from '../projects/services/progress-aggregation.service';
 import { ProjectActivityLogsService } from '../projects/services/project-activity-logs.service';
 import { formatUserResponse } from '../users/user.serializer';
-import { canAccessProject, isClientUser, isProjectManagerRole, projectScopeFor } from '../../core/utils/project-scope.util';
-import { getActiveRolePermissions, isSuperAdmin, isTeamMemberOnly } from '../../core/utils/role-access.util';
+import { canAccessProject, canManageAllProjectTasks, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
+import { getActiveRolePermissions, isSuperAdmin } from '../../core/utils/role-access.util';
 
 @Injectable()
 export class TasksService {
@@ -269,10 +269,8 @@ export class TasksService {
     if (isClientUser(user)) {
       throw new ForbiddenException('Clients do not have permission to modify task data.');
     }
-    // TEAM_MEMBER only: a team member who also holds another role (e.g. PROJECT_MANAGER) may create tasks
-    if (isTeamMemberOnly(user)) {
-      throw new ForbiddenException('Team Members do not have permission to create or delete tasks.');
-    }
+    // RBAC Phase 6.4: the TEAM_MEMBER-only role-name block was removed; MANAGE_PROJECTS (below) decides,
+    // whatever the role is called (the TEAM_MEMBER role does not hold it).
 
     const projectId = Number(body.project || body.project_id);
 
@@ -340,8 +338,9 @@ export class TasksService {
     if (!existing) throw new NotFoundException('Task not found');
     await this.assertTaskProjectAccess(user, existing.project_id);
 
-    // Manager roles may edit any field, but only inside projects in their scope (checked above)
-    const isSuperOrAdmin = isProjectManagerRole(user);
+    // MANAGE_ALL_PROJECT_TASKS (RBAC Phase 6.4; was a role-name rule) may edit any field, but only inside
+    // projects in their scope (checked above)
+    const isSuperOrAdmin = canManageAllProjectTasks(user);
 
     // Team Member restrictions
     if (!isSuperOrAdmin) {
@@ -417,8 +416,9 @@ export class TasksService {
   }
 
   async remove(id: number, user: any) {
-    if (!isProjectManagerRole(user)) {
-      throw new ForbiddenException('Only Project Managers or Administrators can delete tasks.');
+    // RBAC Phase 6.4: MANAGE_ALL_PROJECT_TASKS (was the SUPER_ADMIN / ADMIN / PROJECT_MANAGER role names)
+    if (!canManageAllProjectTasks(user)) {
+      throw new ForbiddenException('You do not have permission to delete tasks.');
     }
 
     const existing = await this.prisma.task.findFirst({

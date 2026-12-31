@@ -42,6 +42,9 @@ import { ReportsService } from '../reports/reports.service';
  * MANAGE_PROJECTS / MANAGE_TASKS; here they also hold VIEW_PROJECTS / VIEW_TASKS, as a super
  * admin would grant for them to use the project screens (the frontend role defaults assume it).
  * `pmSeed` keeps the exact seeded permissions.
+ * RBAC Phase 6.4: task manager powers are permissions now (TASK_MANAGER_GRANTS below, the Phase 6.4
+ * grant mapping for ADMIN and PROJECT_MANAGER), no longer the role names; see task-permissions.phase64.spec.ts
+ * for the same rules with custom roles and with the role names but no grant.
  */
 
 // ----------------------------------------------------------------- in-memory Prisma fake
@@ -202,16 +205,18 @@ const ADMIN_PERMS = [
   'MANAGE_PROPOSALS', 'MANAGE_INVOICES', 'MANAGE_SEO', 'GENERATE_HR_DOCS', 'VIEW_DASHBOARD',
 ];
 const VIEW = ['VIEW_PROJECTS', 'VIEW_TASKS'];
+const TASK_MANAGER_GRANTS = ['MANAGE_ALL_PROJECT_TASKS', 'MODERATE_TASK_COMMENTS', 'MODERATE_TASK_FILES', 'REVIEW_TASKS'];
 
 const buildTables = () => {
   const role = (id: number, name: string, permissions: string[]) => ({ id, name, permissions, deleted_at: null });
   const roles = [
     role(1, 'SUPER_ADMIN', []),
-    role(2, 'ADMIN', [...ADMIN_PERMS, ...VIEW]),
-    role(3, 'PROJECT_MANAGER', ['MANAGE_PROJECTS', 'MANAGE_TASKS', ...VIEW]),
-    role(4, 'TEAM_MEMBER', ['VIEW_PROJECTS', 'VIEW_TASKS', 'MANAGE_TASKS']),
+    role(2, 'ADMIN', [...ADMIN_PERMS, ...VIEW, ...TASK_MANAGER_GRANTS]),
+    // VIEW_DASHBOARD as in the real built-in roles (GET /dashboard/stats needs it since RBAC Phase 6.6)
+    role(3, 'PROJECT_MANAGER', ['MANAGE_PROJECTS', 'MANAGE_TASKS', 'VIEW_DASHBOARD', ...VIEW, ...TASK_MANAGER_GRANTS]),
+    role(4, 'TEAM_MEMBER', ['VIEW_PROJECTS', 'VIEW_TASKS', 'MANAGE_TASKS', 'VIEW_DASHBOARD']),
     role(5, 'CLIENT', []),
-    role(6, 'SEO_EXECUTIVE', ['VIEW_PROJECTS', 'VIEW_TASKS', 'VIEW_SEO_TASKS']),
+    role(6, 'SEO_EXECUTIVE', ['VIEW_PROJECTS', 'VIEW_TASKS', 'VIEW_SEO_TASKS', 'VIEW_DASHBOARD']),
     role(7, 'PROJECT_MANAGER_SEEDED', ['MANAGE_PROJECTS', 'MANAGE_TASKS']),
   ];
   const user = (id: number, username: string, role_id: number, extra: any = {}) => ({
@@ -803,6 +808,16 @@ describe('Project and task record-level authorization (HTTP, Phase 2.3)', () => 
 
     it('super admins keep company-wide totals', async () => {
       expect(summary(await stats('super'))).toEqual({ projects: 2, tasks: 3, clients: 2, reminders: 3 });
+    });
+
+    it('RBAC Phase 6.6: staff without VIEW_DASHBOARD get 403 (pmSeed holds only MANAGE_PROJECTS / MANAGE_TASKS)', async () => {
+      expect((await as('pmSeed').get('/api/v1/dashboard/stats')).status).toBe(403);
+    });
+
+    it('RBAC Phase 6.6: CLIENT users keep their own client-scoped stats (@ClientAccess, no staff permission needed)', async () => {
+      const res = await as('client1').get('/api/v1/dashboard/stats');
+      expect(res.status).toBe(200);
+      expect(res.body.is_client).toBe(true);
     });
 
     it.each([

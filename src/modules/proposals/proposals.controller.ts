@@ -7,6 +7,7 @@ import { Permissions } from '../../core/decorators/permissions.decorator';
 import { ClientAccess } from '../../core/decorators/client-access.decorator';
 import { CurrentUser } from '../../core/decorators/current-user.decorator';
 import { PROPOSAL_READ_PERMISSIONS, PROPOSAL_WRITE_PERMISSIONS } from '../../core/utils/permission-catalog';
+import { assertCanConvertToClientProject } from '../../core/utils/conversion-access.util';
 
 /**
  * Every route needs a login and a proposal permission (see PROPOSAL_READ/WRITE_PERMISSIONS); SUPER_ADMIN
@@ -79,9 +80,12 @@ export class ProposalsController {
     return this.proposalsService.remove(id, user);
   }
 
+  // MANAGE_PROPOSALS (guard) AND MANAGE_CLIENTS AND MANAGE_PROJECTS (RBAC Phase 6.7: conversion creates the
+  // client and the project), checked before the service's proposal scope and validations
   @Post(':id/convert')
   @Permissions(...PROPOSAL_WRITE_PERMISSIONS)
   async convertToProject(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
+    assertCanConvertToClientProject(user);
     return this.proposalsService.convertToProject(id, user);
   }
 

@@ -67,14 +67,16 @@ describe("complete lists for pickers keep the paginated list's access scope", ()
     expect(lastArgs(prisma.project).where.AND).toBeDefined();
   });
 
-  it('leads: a sales executive still gets only assigned leads', async () => {
+  it('leads: a sales executive still gets only assigned leads (and, since Phase 6.3, the leads they created)', async () => {
     const prisma: any = { lead: model() };
     const service = new LeadsService(prisma);
     const { paged, all } = await both(prisma.lead, (full) =>
       service.findAll(salesExec, full ? { all: 'true' } : {}),
     );
     expect(all.where).toEqual(paged.where);
-    expect(all.where.assignments).toEqual({ some: { sales_exec_id: 9 } });
+    // RBAC Phase 6.3 (approved D1): the scope is "assigned to me OR created by me", added with AND
+    expect(all.where.AND).toEqual([{ OR: [{ created_by_id: 9 }, { assignments: { some: { sales_exec_id: 9 } } }] }]);
+    expect(all.where.assignments).toBeUndefined();
     expect(all.take).toBeUndefined();
   });
 

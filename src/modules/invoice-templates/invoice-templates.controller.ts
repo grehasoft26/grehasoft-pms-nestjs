@@ -20,8 +20,8 @@ import { UpdateInvoiceTemplateDto } from './dto/update-invoice-template.dto';
 import { CreateInvoiceServiceDto } from './dto/create-invoice-service.dto';
 import { UpdateInvoiceServiceDto } from './dto/update-invoice-service.dto';
 
-// Invoice templates and services: every route (reads included) needs MANAGE_INVOICES; VIEW_INVOICES and
-// VIEW_LEADS give invoice read access only, never template access.
+// Invoice templates and services: every route (reads included) needs MANAGE_INVOICES; VIEW_INVOICES gives
+// invoice read access only, never template access.
 @Controller('api/v1')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class InvoiceTemplatesController {

@@ -30,7 +30,8 @@ import {
  *   always); everyone else, client-portal users included, gets 403;
  * - the permission never widens the scope: records stay limited to the caller's projects;
  * - GET /infrastructure/servers?fields=expiry (id, name, expiry_date) stays open to every signed-in
- *   user for the notification center, still scoped; GET /infrastructure/summary stays counts only;
+ *   user for the notification center, still scoped; GET /infrastructure/summary stays counts only and, since
+ *   RBAC Phase 6.7, needs VIEW_INFRASTRUCTURE or MANAGE_INFRASTRUCTURE;
  * - no response contains a password or ciphertext, for anyone.
  */
 const CIPHERTEXT = 'gcm1:1:AAAAAAAAAAAAAAAA:AAAAAAAAAAAAAAAAAAAAAA:c2VjcmV0';
@@ -467,19 +468,21 @@ describe('Credential Vault metadata access (policy B)', () => {
   });
 
   describe('summary (GET /infrastructure/summary)', () => {
-    it('stays counts only, for every signed-in user (dashboard), within their scope', async () => {
-      const member = await get('/api/v1/infrastructure/summary', 'member');
-      expect(member.status).toBe(200);
-      expect(Object.keys(member.body).sort()).toEqual([
+    it('stays counts only, within their scope, for infrastructure readers (RBAC Phase 6.7)', async () => {
+      const infra = await get('/api/v1/infrastructure/summary', 'infra');
+      expect(infra.status).toBe(200);
+      expect(Object.keys(infra.body).sort()).toEqual([
         'credentials',
         'domains',
         'servers',
       ]);
-      expect(member.body).toMatchObject({ servers: 1, credentials: 1 });
-      expect(
-        (await get('/api/v1/infrastructure/summary', 'client')).body,
-      ).toEqual({ servers: 0, domains: 0, credentials: 0 });
-      expectNoSecrets(member);
+      expect(infra.body).toMatchObject({ servers: 1, credentials: 1 });
+      expectNoSecrets(infra);
+      // Signed in is no longer enough; credential permissions alone do not open it; CLIENT is refused
+      for (const user of ['member', 'manager', 'revealer', 'client', 'clientMember']) {
+        const res = await get('/api/v1/infrastructure/summary', user);
+        expect({ user, status: res.status }).toEqual({ user, status: 403 });
+      }
     });
   });
 });

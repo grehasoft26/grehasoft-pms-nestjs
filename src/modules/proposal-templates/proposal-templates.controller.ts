@@ -28,7 +28,7 @@ import { ProposalTemplatesService } from './proposal-templates.service';
 /**
  * Proposal templates.
  * - Management routes: MANAGE_PROPOSAL_TEMPLATES only (SUPER_ADMIN bypasses as everywhere).
- * - `options` and `for-service`: proposal writers (MANAGE_PROPOSALS / legacy VIEW_LEADS) or template managers;
+ * - `options` and `for-service`: proposal writers (MANAGE_PROPOSALS) or template managers;
  *   metadata only, never template content. Declared before ':id' so they are not parsed as ids.
  * - No @ClientAccess: CLIENT users get 403 on every route.
  */

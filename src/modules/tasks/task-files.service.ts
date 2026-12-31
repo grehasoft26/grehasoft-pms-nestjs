@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../core/prisma.service';
-import { canAccessProject, isClientUser, isProjectManagerRole, projectScopeFor } from '../../core/utils/project-scope.util';
+import { canAccessProject, canModerateTaskFiles, isClientUser, projectScopeFor } from '../../core/utils/project-scope.util';
 
 @Injectable()
 export class TaskFilesService {
@@ -183,8 +183,8 @@ export class TaskFilesService {
     }
 
     const existing = await this.findOne(id, user);
-    // Only the uploader or a project manager role (within scope) may delete a file
-    if (!isProjectManagerRole(user) && existing?.uploaded_by !== user.id) {
+    // Only the uploader, or (within scope) a MODERATE_TASK_FILES holder (RBAC Phase 6.4), may delete a file
+    if (!canModerateTaskFiles(user) && existing?.uploaded_by !== user.id) {
       throw new ForbiddenException('You can only delete files you uploaded.');
     }
 
