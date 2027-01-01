@@ -20,6 +20,7 @@ import { CompanyCredentialsModule } from './modules/company-credentials/company-
 import { CredentialAuditModule } from './modules/credential-audit/credential-audit.module';
 import { HrModule } from './modules/hr/hr.module';
 import { HolidaysModule } from './modules/holidays/holidays.module';
+import { LeaveModule } from './modules/leave/leave.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 import { RemindersModule } from './modules/reminders/reminders.module';
 import { ClientPortalModule } from './modules/client-portal/client-portal.module';
@@ -51,6 +52,7 @@ import { FinancialReportsModule } from './modules/financial-reports/financial-re
     CredentialAuditModule,
     HrModule,
     HolidaysModule,
+    LeaveModule,
     TrackingModule,
     RemindersModule,
     ClientPortalModule,

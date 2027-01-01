@@ -89,9 +89,11 @@ describe('Backup explorer entityName validation', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('the allowlist covers exactly the snapshot entities the exports write (54, including user_roles, proposal templates and holidays)', () => {
-    expect(SNAPSHOT_ENTITIES).toHaveLength(54);
+  it('the allowlist covers exactly the snapshot entities the exports write (56, including user_roles, proposal templates, holidays and leave)', () => {
+    expect(SNAPSHOT_ENTITIES).toHaveLength(56);
     expect(SNAPSHOT_ENTITIES).toContain('holidays');
+    expect(SNAPSHOT_ENTITIES).toContain('leave_requests');
+    expect(SNAPSHOT_ENTITIES).toContain('leave_request_history');
     expect(SNAPSHOT_ENTITIES).toContain('user_roles');
     expect(SNAPSHOT_ENTITIES).toEqual(expect.arrayContaining(['proposal_templates', 'proposal_template_versions']));
   });

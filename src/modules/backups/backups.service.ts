@@ -54,6 +54,8 @@ const ENTITY_DISPLAY_NAMES: Record<string, string> = {
   employees: 'Employees',
   hr_documents: 'HR Documents',
   holidays: 'Holidays',
+  leave_requests: 'Leave Requests',
+  leave_request_history: 'Leave Request History',
   users: 'Team Members',
   user_roles: 'User Role Assignments',
   roles: 'Roles & Permissions',
@@ -161,7 +163,7 @@ const CATEGORY_RESTORE_TABLES: Readonly<Record<Exclude<BackupCategory, BackupCat
     'task_reviews',
     'task_comments',
   ],
-  [BackupCategory.HR]: ['employees', 'hr_documents', 'holidays'],
+  [BackupCategory.HR]: ['employees', 'hr_documents', 'holidays', 'leave_requests', 'leave_request_history'],
   [BackupCategory.DOCUMENTS]: [],
 };
 
@@ -223,6 +225,29 @@ const HOLIDAY_RESTORE_COLUMNS: readonly string[] = [
 ];
 const HOLIDAY_USER_COLUMNS = ['created_by_id', 'updated_by_id'] as const;
 const HOLIDAY_DATE_COLUMNS = new Set(['holiday_date', 'active_date', 'created_at', 'updated_at', 'deleted_at']);
+
+/**
+ * Category restore of leave (HR): leave_requests, then leave_request_history. Only the tables' own columns are
+ * written. Reviewer, creator and history actor references to a user missing in the target become NULL (nullable,
+ * ON DELETE SET NULL). leave_requests.user_id (the employee) is required: a row whose employee is missing fails and
+ * is reported, and its history rows then fail too.
+ */
+const LEAVE_REQUEST_RESTORE_COLUMNS: readonly string[] = [
+  'id', 'user_id', 'start_date', 'end_date', 'day_type', 'days', 'reason', 'status', 'source',
+  'review_note', 'reviewed_by_id', 'reviewed_at', 'created_by_id', 'created_at', 'updated_at',
+];
+const LEAVE_HISTORY_RESTORE_COLUMNS: readonly string[] = ['id', 'leave_request_id', 'from_status', 'to_status', 'actor_id', 'note', 'created_at'];
+
+/** Tables restored column by column (see the constants above): columns written, date columns, optional user columns. */
+const COLUMN_RESTORE_TABLES: Readonly<Record<string, { columns: readonly string[]; dates: ReadonlySet<string>; users: readonly string[] }>> = {
+  holidays: { columns: HOLIDAY_RESTORE_COLUMNS, dates: HOLIDAY_DATE_COLUMNS, users: HOLIDAY_USER_COLUMNS },
+  leave_requests: {
+    columns: LEAVE_REQUEST_RESTORE_COLUMNS,
+    dates: new Set(['start_date', 'end_date', 'reviewed_at', 'created_at', 'updated_at']),
+    users: ['reviewed_by_id', 'created_by_id'],
+  },
+  leave_request_history: { columns: LEAVE_HISTORY_RESTORE_COLUMNS, dates: new Set(['created_at']), users: ['actor_id'] },
+};
 
 @Injectable()
 export class BackupsService {
@@ -287,6 +312,9 @@ export class BackupsService {
     'hr_documents',
     // No dependency on other restored tables (only user references, cleared when the user is missing)
     'holidays',
+    // The employee must exist in the target (users are not restored); history after its request
+    'leave_requests',
+    'leave_request_history',
   ];
 
   constructor(
@@ -818,6 +846,8 @@ export class BackupsService {
     const employees = await this.prisma.employee.findMany();
     const hrDocs = await this.prisma.hRDocument.findMany({ include: { employee: { include: { user: true } } } });
     const holidays = await this.prisma.holiday.findMany({ orderBy: { id: 'asc' } });
+    const leaveRequests = await this.prisma.leaveRequest.findMany({ orderBy: { id: 'asc' } });
+    const leaveHistory = await this.prisma.leaveRequestHistory.findMany({ orderBy: { id: 'asc' } });
     const trackingProfiles = await this.prisma.trackingUserProfile.findMany();
     const workSessions = await this.prisma.workSession.findMany();
     const trackingActivityLogs = await this.prisma.trackingActivityLog.findMany();
@@ -876,6 +906,9 @@ export class BackupsService {
     this.writeJsonSnapshot(dataDir, 'hr_documents', hrDocs, entityCounts);
     // Includes soft-deleted holidays (history)
     this.writeJsonSnapshot(dataDir, 'holidays', holidays, entityCounts);
+    // Every status, including rejected and cancelled requests, with the full audit trail
+    this.writeJsonSnapshot(dataDir, 'leave_requests', leaveRequests, entityCounts);
+    this.writeJsonSnapshot(dataDir, 'leave_request_history', leaveHistory, entityCounts);
     this.writeJsonSnapshot(dataDir, 'tracking_user_profile', trackingProfiles, entityCounts);
     this.writeJsonSnapshot(dataDir, 'tracking_work_session', workSessions, entityCounts);
     this.writeJsonSnapshot(dataDir, 'tracking_activity_log', trackingActivityLogs, entityCounts);
@@ -1260,14 +1293,31 @@ export class BackupsService {
         if (h.updated_by_id) userIds.add(h.updated_by_id);
       });
 
+      // Leave requests (every status) and their audit trail. Employees, reviewers, creators and actors are exported
+      // as reference users.
+      const leaveRequests = await this.prisma.leaveRequest.findMany({ orderBy: { id: 'asc' } });
+      const leaveHistory = await this.prisma.leaveRequestHistory.findMany({ orderBy: { id: 'asc' } });
+      leaveRequests.forEach((l) => {
+        userIds.add(l.user_id);
+        if (l.reviewed_by_id) userIds.add(l.reviewed_by_id);
+        if (l.created_by_id) userIds.add(l.created_by_id);
+      });
+      leaveHistory.forEach((h) => {
+        if (h.actor_id) userIds.add(h.actor_id);
+      });
+
       sqlContent += `-- Category: HR --\n`;
       sqlContent += this.generateTableSql('employees', employees);
       sqlContent += this.generateTableSql('hr_documents', hrDocs);
       sqlContent += this.generateTableSql('holidays', holidays);
+      sqlContent += this.generateTableSql('leave_requests', leaveRequests);
+      sqlContent += this.generateTableSql('leave_request_history', leaveHistory);
 
       this.writeJsonSnapshot(dataDir, 'employees', employees, entityCounts);
       this.writeJsonSnapshot(dataDir, 'hr_documents', hrDocs, entityCounts);
       this.writeJsonSnapshot(dataDir, 'holidays', holidays, entityCounts);
+      this.writeJsonSnapshot(dataDir, 'leave_requests', leaveRequests, entityCounts);
+      this.writeJsonSnapshot(dataDir, 'leave_request_history', leaveHistory, entityCounts);
 
       mediaIncluded.push('./media/hr_documents/');
 
@@ -2405,13 +2455,17 @@ export class BackupsService {
     return data;
   }
 
-  /** Snapshot row -> write data for holidays: only the table's own columns, dates parsed in date columns only. */
-  private toHolidayRestoreData(row: Record<string, any>): Record<string, any> {
+  /**
+   * Snapshot row -> write data for a COLUMN_RESTORE_TABLES table (holidays, leave): only the table's own columns,
+   * dates parsed in date columns only.
+   */
+  private toColumnRestoreData(table: string, row: Record<string, any>): Record<string, any> {
+    const spec = COLUMN_RESTORE_TABLES[table];
     const data: Record<string, any> = {};
-    for (const column of HOLIDAY_RESTORE_COLUMNS) {
+    for (const column of spec.columns) {
       if (!(column in row)) continue;
       const value = row[column];
-      data[column] = HOLIDAY_DATE_COLUMNS.has(column) && value !== null ? new Date(value) : value;
+      data[column] = spec.dates.has(column) && value !== null && value !== undefined ? new Date(value) : value;
     }
     return data;
   }
@@ -2459,6 +2513,8 @@ export class BackupsService {
       employees: this.prisma.employee,
       hr_documents: this.prisma.hRDocument,
       holidays: this.prisma.holiday,
+      leave_requests: this.prisma.leaveRequest,
+      leave_request_history: this.prisma.leaveRequestHistory,
     };
 
     // Users are never restored by a category restore: an author reference to a user that does not exist in
@@ -2486,18 +2542,18 @@ export class BackupsService {
       result.restored_tables.push(table);
 
       const isTemplateTable = table in PROPOSAL_TEMPLATE_RESTORE_COLUMNS;
-      const isHolidayTable = table === 'holidays';
+      const columnSpec = COLUMN_RESTORE_TABLES[table];
       for (const row of rows) {
         result.attempted++;
         const data = isTemplateTable
           ? this.toProposalTemplateRestoreData(table, row)
-          : isHolidayTable
-            ? this.toHolidayRestoreData(row)
+          : columnSpec
+            ? this.toColumnRestoreData(table, row)
             : this.toCategoryRestoreData(row);
 
         try {
-          if (isTemplateTable || isHolidayTable) {
-            for (const key of isTemplateTable ? PROPOSAL_TEMPLATE_USER_COLUMNS : HOLIDAY_USER_COLUMNS) {
+          if (isTemplateTable || columnSpec) {
+            for (const key of isTemplateTable ? PROPOSAL_TEMPLATE_USER_COLUMNS : columnSpec.users) {
               if (typeof data[key] === 'number' && !(await userExists(data[key]))) data[key] = null;
             }
           }
