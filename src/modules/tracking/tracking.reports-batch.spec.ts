@@ -94,7 +94,7 @@ describe('P1: batched Live idle, Asia/Kolkata report days, read-only reports', (
 
   const at = (iso: string) => jest.setSystemTime(u(iso));
   const addUser = (id: number) => {
-    users.push({ id, name: `Employee ${id}`, username: `emp${id}`, email: `e${id}@example.com`, employee_code: `GS-26-${String(id).padStart(3, '0')}`, role: { name: 'TEAM_MEMBER' }, position: null, department: { id: 1, name: 'Ops' }, tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true } });
+    users.push({ id, name: `Employee ${id}`, username: `emp${id}`, email: `e${id}@example.com`, employee_code: `GS-26-${String(id).padStart(3, '0')}`, status: 'active', is_active: true, deleted_at: null, role_id: 4, role: { name: 'TEAM_MEMBER' }, position: null, department: { id: 1, name: 'Ops' }, tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true } });
   };
   const addSession = (data: Row): Row => {
     const row: Row = { ...SESSION_DEFAULTS, id: sessionId++, ...data };

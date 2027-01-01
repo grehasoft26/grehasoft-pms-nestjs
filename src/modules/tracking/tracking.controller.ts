@@ -77,8 +77,8 @@ export class TrackingController {
   // other users' status needs MANAGE_SETTINGS, so no static @Permissions on this route
   @Get('employee-status/:userId')
   async getSingleEmployeeStatus(@Request() req: any, @Param('userId', ParseIntPipe) userId: number) {
-    const isSelf = Number(req.user?.id) === userId;
-    if (!isSelf && !isSuperAdmin(req.user) && !getActiveRolePermissions(req.user).includes('MANAGE_SETTINGS')) {
+    if (Number(req.user?.id) === userId) return this.trackingService.getOwnEmployeeStatus(userId);
+    if (!isSuperAdmin(req.user) && !getActiveRolePermissions(req.user).includes('MANAGE_SETTINGS')) {
       throw new ForbiddenException('You do not have permission to perform this action.');
     }
     return this.trackingService.getEmployeeStatus(userId);

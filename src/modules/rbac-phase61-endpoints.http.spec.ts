@@ -45,6 +45,7 @@ describe('Phase 6.1 endpoints (HTTP)', () => {
   const SUMMARY = { total: 3, active: 1, idle: 1, onBreak: 0, offline: 1, disabled: 0 };
   const tracking = {
     getEmployeeStatus: jest.fn(async (id?: number) => (id ? { user_id: id, status: 'Active' } : [{ user_id: 1, status: 'Active' }])),
+    getOwnEmployeeStatus: jest.fn(async (id: number) => ({ user_id: id, status: 'Active' })),
     getEmployeeStatusSummary: jest.fn(async () => SUMMARY),
   };
   let app: INestApplication;
@@ -147,6 +148,7 @@ describe('Phase 6.1 endpoints (HTTP)', () => {
       await get('/api/v1/tracking/employee-status', 'none').expect(403);
       // Own status without MANAGE_SETTINGS, another user's status needs it
       await get('/api/v1/tracking/employee-status/2', 'none').expect(200);
+      expect(tracking.getOwnEmployeeStatus).toHaveBeenLastCalledWith(2);
       await get('/api/v1/tracking/employee-status/5', 'none').expect(403);
       await get('/api/v1/tracking/employee-status/5', 'settings').expect(200);
       expect(tracking.getEmployeeStatus).toHaveBeenLastCalledWith(5);
