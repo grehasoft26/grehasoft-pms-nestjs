@@ -17,11 +17,15 @@ import {
   visibleEmployeeCode,
   withJoiningYear,
 } from '../../core/utils/employee-code.util';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../core/prisma.service';
+import { accountStatusData, requestedAccountActive } from '../../core/utils/account-status.util';
 import { PasswordUtil } from '../../core/utils/password.util';
 import { formatUserResponse } from './user.serializer';
 import {
+  SUPER_ADMIN_ROLE_NAME,
   USER_ROLES_INCLUDE,
+  applyRoleStatus,
   attachActiveRoles,
   getActiveRolePermissions,
   getAssignedRoles,
@@ -368,6 +372,8 @@ export class UsersService {
       manualCode = requested;
     }
 
+    // New accounts are active unless the request says otherwise (an empty status counts as not sent)
+    const active = requestedAccountActive({ status: body.status || undefined, is_active: body.is_active }) ?? true;
     const primaryRoleId = assigned.length > 0 ? assigned[0].id : null;
     const hashedPassword = await PasswordUtil.hashPassword(body.password || 'password123');
 
@@ -391,7 +397,7 @@ export class UsersService {
             joining_date: joiningDate,
             employee_code: employeeCode,
             salary_monthly: body.salary_monthly ? Number(body.salary_monthly) : null,
-            status: body.status || 'active',
+            ...accountStatusData(active),
             client_id: body.client ? Number(body.client) : null,
             profile_photo: body.profile_photo || null,
           },
@@ -436,6 +442,7 @@ export class UsersService {
 
   async update(reqUser: any, id: number, body: any) {
     const request = this.parseRoleRequest(body);
+    const active = requestedAccountActive(body);
 
     // Every role the target holds (primary and secondary) decides how it is protected
     const existing = await this.prisma.user.findFirst({
@@ -462,14 +469,20 @@ export class UsersService {
         body.password ? 'password' : null,
         changing('email', existing.email) ? 'email' : null,
         changing('username', existing.username) ? 'username' : null,
-        body.is_active !== undefined && Boolean(body.is_active) !== Boolean(existing.is_active) ? 'is_active' : null,
-        changing('status', existing.status) ? 'status' : null,
+        // Either field changes the whole account state (both columns are written)
+        active !== undefined && (active !== existing.is_active || accountStatusData(active).status !== existing.status)
+          ? (body.status !== undefined ? 'status' : 'is_active')
+          : null,
         changing('department', existing.department_id) ? 'department' : null,
         changing('client', existing.client_id) ? 'client' : null,
       ].filter(Boolean);
       if (sensitive.length > 0) {
         throw new ForbiddenException(`Only Super Admins can change ${sensitive.join(', ')} of ${protection}.`);
       }
+    }
+
+    if (active === false && reqUser.id === existing.id) {
+      throw new ForbiddenException('You cannot deactivate your own account.');
     }
 
     const data: any = {};
@@ -480,8 +493,7 @@ export class UsersService {
     if (body.position !== undefined) data.position = body.position;
     if (body.joining_date !== undefined) data.joining_date = body.joining_date ? new Date(body.joining_date) : null;
     if (body.salary_monthly !== undefined) data.salary_monthly = body.salary_monthly !== null && body.salary_monthly !== '' ? Number(body.salary_monthly) : null;
-    if (body.status !== undefined) data.status = body.status;
-    if (body.is_active !== undefined) data.is_active = body.is_active;
+    if (active !== undefined) Object.assign(data, accountStatusData(active));
     // The new roles, primary first ([] clears the role); undefined when the roles do not change
     let newRoles: RoleRecord[] | undefined;
     if (request.kind === 'single') {
@@ -518,16 +530,19 @@ export class UsersService {
     // member who becomes staff again gets the same code back
     if (!isEmployeeCodeEligible(rolesAfter) && data.joining_date === null) delete data.joining_date;
 
+    const save = (db: Pick<PrismaService, 'user'>) =>
+      db.user.update({
+        where: { id },
+        data,
+        include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
+      });
+
     let updated: any;
     for (let attempt = 1; ; attempt++) {
       if (codePlan.kind === 'generate') data.employee_code = await nextEmployeeCode(this.prisma, codePlan.year);
       else if (codePlan.kind !== 'none') data.employee_code = codePlan.code;
       try {
-        updated = await this.prisma.user.update({
-          where: { id },
-          data,
-          include: { role: true, department: true, client: true, ...USER_ROLES_INCLUDE },
-        });
+        updated = active === false && tgtIsSuper ? await this.deactivateSuperAdmin(id, save) : await save(this.prisma);
         break;
       } catch (error) {
         // The unique index is the final guard: a code another request saved meanwhile is never shared
@@ -944,6 +959,42 @@ export class UsersService {
       return `an account whose role grants permissions you do not have (${notHeld.join(', ')})`;
     }
     return null;
+  }
+
+  /**
+   * Saves the deactivation of a super admin only while another one can still sign in. Check and save
+   * share a serializable transaction, so two super admins deactivating each other at the same moment
+   * cannot both succeed: the database stops one of them, which is reported as a 409.
+   */
+  private async deactivateSuperAdmin<T>(id: number, save: (db: Pick<PrismaService, 'user'>) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(
+        async (tx: any) => {
+          if (!(await this.hasOtherActiveSuperAdmin(tx, id))) {
+            throw new ForbiddenException('The last active Super Admin cannot be deactivated.');
+          }
+          return save(tx);
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error: any) {
+      if (error?.code !== 'P2034') throw error;
+      throw new ConflictException('Another account change was being saved at the same time. Please try again.');
+    }
+  }
+
+  /** True when a super admin other than `id` can sign in (same rules as authentication and isSuperAdmin). */
+  private async hasOtherActiveSuperAdmin(db: Pick<PrismaService, 'user'>, id: number): Promise<boolean> {
+    const others = await db.user.findMany({
+      where: {
+        id: { not: id },
+        deleted_at: null,
+        ...accountStatusData(true),
+        OR: [{ is_superuser: true }, usersWithRoleNamesWhere([SUPER_ADMIN_ROLE_NAME])],
+      },
+      include: { role: true, ...USER_ROLES_INCLUDE },
+    });
+    return others.some((user) => applyRoleStatus(user) !== null && isSuperAdmin(attachActiveRoles(user)));
   }
 
   /** is_superuser, or an ACTIVE SUPER_ADMIN role among every role assigned to the target. */

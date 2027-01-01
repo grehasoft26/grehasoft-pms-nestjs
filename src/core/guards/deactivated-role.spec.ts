@@ -49,18 +49,18 @@ describe('JwtStrategy.validate with deleted roles', () => {
     new JwtStrategy({ get: () => 'test-secret' } as any, { user: { findFirst: jest.fn().mockResolvedValue(user) } } as any);
 
   it('returns users with an active role', async () => {
-    const user = { id: 5, is_superuser: false, role: activeRole };
+    const user = { id: 5, is_active: true, status: 'active', is_superuser: false, role: activeRole };
     await expect(strategyFor(user).validate({ sub: 5 })).resolves.toBe(user);
   });
 
   it('rejects users on a deleted role with a clear message', async () => {
-    const error = await strategyFor({ id: 6, is_superuser: false, role: deletedAdminRole }).validate({ sub: 6 }).catch((e) => e);
+    const error = await strategyFor({ id: 6, is_active: true, status: 'active', is_superuser: false, role: deletedAdminRole }).validate({ sub: 6 }).catch((e) => e);
     expect(error).toBeInstanceOf(UnauthorizedException);
     expect(error.message).toBe(DEACTIVATED_ROLE_MESSAGE);
   });
 
   it('lets is_superuser accounts through without the deleted role', async () => {
-    const result: any = await strategyFor({ id: 7, is_superuser: true, role: deletedAdminRole }).validate({ sub: 7 });
+    const result: any = await strategyFor({ id: 7, is_active: true, status: 'active', is_superuser: true, role: deletedAdminRole }).validate({ sub: 7 });
     expect(result).toMatchObject({ id: 7, is_superuser: true, role: null });
   });
 });
@@ -78,12 +78,12 @@ describe('AuthService.login with deleted roles', () => {
     );
 
   it('refuses login for a user on a deleted role', async () => {
-    const user = { id: 8, username: 'u', email: 'u@x.test', password: passwordHash, is_active: true, is_superuser: false, role: deletedAdminRole };
+    const user = { id: 8, username: 'u', email: 'u@x.test', password: passwordHash, is_active: true, status: 'active', is_superuser: false, role: deletedAdminRole };
     await expect(serviceFor(user).login({ username: 'u', password: 'secret-pass' })).rejects.toThrow(DEACTIVATED_ROLE_MESSAGE);
   });
 
   it('still logs in users with an active role', async () => {
-    const user = { id: 9, username: 'v', email: 'v@x.test', password: passwordHash, is_active: true, is_superuser: false, role: activeRole };
+    const user = { id: 9, username: 'v', email: 'v@x.test', password: passwordHash, is_active: true, status: 'active', is_superuser: false, role: activeRole };
     const result: any = await serviceFor(user).login({ username: 'v', password: 'secret-pass' });
     expect(result.access).toEqual(expect.any(String));
   });

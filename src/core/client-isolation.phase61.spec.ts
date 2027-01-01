@@ -172,9 +172,9 @@ describe('Phase 6.1 F-S4: JwtStrategy never authenticates a CLIENT as superuser'
   const strategy = (user: any) => new JwtStrategy({ get: () => 'test-secret' } as any, { user: { findFirst: jest.fn(async () => user) } } as any);
 
   it('clears is_superuser on CLIENT users only', async () => {
-    const client: any = await strategy({ id: 40, is_superuser: true, role: CLIENT, user_roles: [{ role: CLIENT }] }).validate({ sub: 40 });
+    const client: any = await strategy({ id: 40, is_active: true, status: 'active', is_superuser: true, role: CLIENT, user_roles: [{ role: CLIENT }] }).validate({ sub: 40 });
     expect(client.is_superuser).toBe(false);
-    const staff: any = await strategy({ id: 1, is_superuser: true, role: ADMIN, user_roles: [{ role: ADMIN }] }).validate({ sub: 1 });
+    const staff: any = await strategy({ id: 1, is_active: true, status: 'active', is_superuser: true, role: ADMIN, user_roles: [{ role: ADMIN }] }).validate({ sub: 1 });
     expect(staff.is_superuser).toBe(true);
   });
 });

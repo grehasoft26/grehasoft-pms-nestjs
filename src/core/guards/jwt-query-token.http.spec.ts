@@ -27,6 +27,7 @@ const user = {
   id: 7,
   username: 'staff',
   is_active: true,
+  status: 'active',
   deleted_at: null,
   role: { id: 2, name: 'DEVELOPER', permissions: [], deleted_at: null },
 };

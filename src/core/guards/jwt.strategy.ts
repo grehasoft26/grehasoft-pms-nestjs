@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma.service';
+import { AccountInactiveException, isAccountActive } from '../utils/account-status.util';
 import { DEACTIVATED_ROLE_MESSAGE, USER_ROLES_INCLUDE, applyRoleStatus, attachActiveRoles, isClientUser } from '../utils/role-access.util';
 import { requireJwtSecret } from '../utils/jwt-secret.util';
 
@@ -33,7 +34,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       where: {
         id: userId,
         deleted_at: null,
-        is_active: true,
       },
       include: {
         role: true,
@@ -44,7 +44,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
 
     if (!user) {
-      throw new UnauthorizedException('User no longer exists or is inactive');
+      throw new UnauthorizedException('User no longer exists');
+    }
+    // Read from the database on every request: a deactivated account's tokens stop working at once
+    if (!isAccountActive(user)) {
+      throw new AccountInactiveException();
     }
 
     // Users still assigned to a soft-deleted PRIMARY role are refused (is_superuser keeps access)
