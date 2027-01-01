@@ -20,7 +20,7 @@ const MODELS = [
   'role', 'department', 'user', 'taskType', 'client', 'lead', 'leadAssignment', 'leadFollowup', 'portalUserAudit',
   'project', 'milestone', 'projectMember', 'projectActivityLog', 'task', 'taskAssignment', 'taskProgress', 'taskFile',
   'taskReview', 'taskComment', 'invoice', 'invoiceItem', 'invoicePayment', 'proposal', 'proposalItem', 'employee', 'hRDocument',
-  'proposalTemplate', 'proposalTemplateVersion', 'holiday',
+  'proposalTemplate', 'proposalTemplateVersion', 'holiday', 'leaveRequest', 'leaveRequestHistory',
 ] as const;
 const NEVER_RESTORED = ['role', 'user', 'department', 'taskType'] as const;
 
@@ -32,7 +32,7 @@ const OPERATIONS_TABLES = [
   'projects', 'milestones', 'project_members', 'project_activity_logs', 'tasks',
   'task_assignments', 'task_progress', 'task_files', 'task_reviews', 'task_comments',
 ];
-const HR_TABLES = ['employees', 'hr_documents', 'holidays'];
+const HR_TABLES = ['employees', 'hr_documents', 'holidays', 'leave_requests', 'leave_request_history'];
 
 const delegate = () => ({
   findUnique: jest.fn().mockResolvedValue(null),
@@ -440,6 +440,94 @@ describe('BackupsService category restore', () => {
       await restore(fullBackup, { categories: [BackupCategory.CLIENTS, BackupCategory.FINANCE, BackupCategory.OPERATIONS] });
       expect(prisma.holiday.findUnique).not.toHaveBeenCalled();
       expect(writesTo('holiday')).toEqual([]);
+    });
+  });
+
+  describe('leave (HR)', () => {
+    const leave = (over: Record<string, unknown> = {}) => ({
+      id: 31,
+      user_id: 9,
+      start_date: '2027-02-01T00:00:00.000Z',
+      end_date: '2027-02-02T00:00:00.000Z',
+      day_type: 'FULL',
+      days: '2',
+      reason: '2027-02-01 family function',
+      status: 'APPROVED',
+      source: 'DESKTOP_TRACKER',
+      review_note: 'ok',
+      reviewed_by_id: 77,
+      reviewed_at: '2026-12-30T10:00:00.000Z',
+      created_by_id: 9,
+      created_at: '2026-12-29T10:00:00.000Z',
+      updated_at: '2026-12-30T10:00:00.000Z',
+      user: { id: 9, name: 'Relation objects are not columns' },
+      ...over,
+    });
+    const history = (over: Record<string, unknown> = {}) => ({
+      id: 41,
+      leave_request_id: 31,
+      from_status: null,
+      to_status: 'PENDING',
+      actor_id: 9,
+      note: null,
+      created_at: '2026-12-29T10:00:00.000Z',
+      ...over,
+    });
+
+    beforeEach(() => {
+      // User 9 exists in the target database, 77 does not
+      prisma.user.findUnique.mockImplementation(async ({ where }: any) => (where.id === 9 ? { id: 9 } : null));
+    });
+
+    it('restores requests then their history after holidays, own columns only, missing reviewers and actors cleared', async () => {
+      snapshot['data/holidays.json'] = [];
+      snapshot['data/leave_requests.json'] = [leave()];
+      snapshot['data/leave_request_history.json'] = [history(), history({ id: 42, from_status: 'PENDING', to_status: 'APPROVED', actor_id: 77, note: 'ok' })];
+
+      const result = await restore(fullBackup, { categories: [BackupCategory.HR] });
+
+      expect(result.restored_tables).toEqual(['employees', 'holidays', 'leave_requests', 'leave_request_history']);
+      expect(result).toMatchObject({ failed: 0 });
+      const req = prisma.leaveRequest.create.mock.calls[0][0].data;
+      expect(Object.keys(req).sort()).toEqual([
+        'created_at', 'created_by_id', 'day_type', 'days', 'end_date', 'id', 'reason', 'review_note', 'reviewed_at',
+        'reviewed_by_id', 'source', 'start_date', 'status', 'updated_at', 'user_id',
+      ]);
+      // The employee is kept; the reviewer missing in the target is cleared; text that looks like a date stays text
+      expect(req).toMatchObject({ id: 31, user_id: 9, reviewed_by_id: null, created_by_id: 9, status: 'APPROVED', days: '2' });
+      expect(req.reason).toBe('2027-02-01 family function');
+      expect(req.start_date).toEqual(new Date('2027-02-01T00:00:00.000Z'));
+      expect(req.reviewed_at).toEqual(new Date('2026-12-30T10:00:00.000Z'));
+      const [first, second] = prisma.leaveRequestHistory.create.mock.calls.map((c: any) => c[0].data);
+      expect(first).toMatchObject({ id: 41, leave_request_id: 31, from_status: null, to_status: 'PENDING', actor_id: 9 });
+      expect(second).toMatchObject({ id: 42, from_status: 'PENDING', to_status: 'APPROVED', actor_id: null, note: 'ok' });
+      expect(second.created_at).toEqual(new Date('2026-12-29T10:00:00.000Z'));
+      // Requests are written before their history
+      expect(prisma.leaveRequest.create.mock.invocationCallOrder[0]).toBeLessThan(prisma.leaveRequestHistory.create.mock.invocationCallOrder[0]);
+      for (const model of NEVER_RESTORED) expect(writesTo(model)).toEqual([]);
+    });
+
+    it('reports a request whose employee is missing in the target (failed row, no values logged)', async () => {
+      snapshot['data/leave_requests.json'] = [leave({ user_id: 77 })];
+      prisma.leaveRequest.create.mockRejectedValue(Object.assign(new Error('Foreign key family function'), { code: 'P2003' }));
+
+      const error = await restore(fullBackup, { categories: [BackupCategory.HR] }).catch((e) => e);
+
+      expect(error).toBeInstanceOf(InternalServerErrorException);
+      expect(error.message).toContain('leave_requests: 1');
+      // user_id is required: never cleared
+      expect(prisma.leaveRequest.create.mock.calls[0][0].data.user_id).toBe(77);
+      const logged = warn.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(logged).toContain('leave_requests row #31 failed (P2003)');
+      expect(logged).not.toContain('family function');
+    });
+
+    it('other categories never touch leave', async () => {
+      snapshot['data/leave_requests.json'] = [leave()];
+      snapshot['data/leave_request_history.json'] = [history()];
+      await restore(fullBackup, { categories: [BackupCategory.CLIENTS, BackupCategory.FINANCE, BackupCategory.OPERATIONS] });
+      expect(writesTo('leaveRequest')).toEqual([]);
+      expect(writesTo('leaveRequestHistory')).toEqual([]);
     });
   });
 

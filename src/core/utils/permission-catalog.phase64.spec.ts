@@ -31,8 +31,8 @@ describe('RBAC Phase 6.4: permission catalogue', () => {
       expect(defs[0].description.length).toBeGreaterThan(30);
       expect(isKnownPermission(id)).toBe(true);
     }
-    // 52 after Phase 6.4; 53 since RBAC Phase 6.7 added VIEW_INFRASTRUCTURE; 54 since Holidays added MANAGE_HOLIDAYS
-    expect(KNOWN_PERMISSIONS).toHaveLength(54);
+    // 52 after Phase 6.4; 53 since RBAC Phase 6.7 added VIEW_INFRASTRUCTURE; 54 since Holidays added MANAGE_HOLIDAYS; 55 since Leave added MANAGE_LEAVE
+    expect(KNOWN_PERMISSIONS).toHaveLength(55);
   });
 
   it('GET /permissions (getPermissionCatalog) returns them; assignable follows the existing delegation rule', () => {

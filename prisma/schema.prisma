@@ -450,6 +450,11 @@ model User {
   holidays_created Holiday[] @relation("HolidayCreatedBy")
   holidays_updated Holiday[] @relation("HolidayUpdatedBy")
 
+  leave_requests          LeaveRequest[]        @relation("LeaveRequestUser")
+  leave_requests_reviewed LeaveRequest[]        @relation("LeaveRequestReviewedBy")
+  leave_requests_created  LeaveRequest[]        @relation("LeaveRequestCreatedBy")
+  leave_history_actions   LeaveRequestHistory[] @relation("LeaveRequestHistoryActor")
+
   @@map("users")
 }
 
@@ -1393,6 +1398,64 @@ model Holiday {
   @@index([created_by_id])
   @@index([updated_by_id])
   @@map("holidays")
+}
+
+/// Employee leave (Work Tracker > Leave). Employees apply from the Desktop Tracker (status PENDING); users with
+/// MANAGE_LEAVE approve, reject or cancel it in the PMS, or add approved leave directly. Every status change is written
+/// to leave_request_history. Leave never changes tracking data. The migration adds a CHECK constraint
+/// (leave_requests_values_check) on status, day_type, source, the date order and the day count.
+model LeaveRequest {
+  id             Int       @id @default(autoincrement())
+  user_id        Int
+  start_date     DateTime  @db.Date
+  end_date       DateTime  @db.Date
+  /// FULL or HALF (HALF only for a single day: start_date = end_date and days = 0.5)
+  day_type       String    @default("FULL") @db.VarChar(10)
+  /// Working days covered when saved: Sundays, second Saturdays and holidays are not counted; 0.5 for a half day.
+  days           Decimal   @db.Decimal(5, 1)
+  reason         String    @db.Text
+  /// PENDING, APPROVED, REJECTED or CANCELLED
+  status         String    @default("PENDING") @db.VarChar(20)
+  /// DESKTOP_TRACKER (applied by the employee) or PMS (added by a MANAGE_LEAVE user)
+  source         String    @default("DESKTOP_TRACKER") @db.VarChar(20)
+  /// Note of the approval or rejection
+  review_note    String?   @db.Text
+  reviewed_by_id Int?
+  reviewed_at    DateTime? @db.DateTime(3)
+  created_by_id  Int?
+  created_at     DateTime  @default(now()) @db.DateTime(3)
+  updated_at     DateTime  @updatedAt @db.DateTime(3)
+
+  user        User                  @relation("LeaveRequestUser", fields: [user_id], references: [id], onDelete: Cascade)
+  reviewed_by User?                 @relation("LeaveRequestReviewedBy", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
+  created_by  User?                 @relation("LeaveRequestCreatedBy", fields: [created_by_id], references: [id], onDelete: SetNull)
+  history     LeaveRequestHistory[]
+
+  @@index([user_id, start_date])
+  @@index([status, start_date])
+  @@index([start_date, end_date])
+  @@index([reviewed_by_id])
+  @@index([created_by_id])
+  @@map("leave_requests")
+}
+
+/// Audit trail of leave requests: one row per status change (creation included). Never updated or deleted by the app.
+model LeaveRequestHistory {
+  id               Int      @id @default(autoincrement())
+  leave_request_id Int
+  /// NULL for the creation entry
+  from_status      String?  @db.VarChar(20)
+  to_status        String   @db.VarChar(20)
+  actor_id         Int?
+  note             String?  @db.Text
+  created_at       DateTime @default(now()) @db.DateTime(3)
+
+  leave_request LeaveRequest @relation(fields: [leave_request_id], references: [id], onDelete: Cascade)
+  actor         User?        @relation("LeaveRequestHistoryActor", fields: [actor_id], references: [id], onDelete: SetNull)
+
+  @@index([leave_request_id, created_at])
+  @@index([actor_id])
+  @@map("leave_request_history")
 }
 
 model TrackingUserProfile {

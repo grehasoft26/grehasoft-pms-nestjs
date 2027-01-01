@@ -130,6 +130,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
 
   { id: 'GENERATE_HR_DOCS', label: 'Generate HR documents', category: 'HR', description: 'Generate HR documents such as letters.' },
   { id: 'MANAGE_HOLIDAYS', label: 'Manage holidays', category: 'HR', description: 'Add, edit and delete company holidays (Work Tracker > Holidays). Every staff member can view holidays without this permission.' },
+  { id: 'MANAGE_LEAVE', label: 'Manage leave', category: 'HR', description: 'View every employee\'s leave requests, approve, reject or cancel them, and add leave for an employee (Work Tracker > Leave). Employees apply for their own leave from the Desktop Tracker without this permission.' },
 
   { id: 'MANAGE_CREDENTIALS', label: 'Manage credentials', category: 'Credentials', description: 'Manage credential records and replace stored secrets. Also gives read access to server and website-credential records (no secrets), within your projects.' },
   { id: 'REVEAL_CREDENTIALS', label: 'Reveal credentials', category: 'Credentials', description: 'Reveal stored credentials through authorized endpoints. Also gives read access to server and website-credential records (no secrets), within your projects.' },
@@ -245,6 +246,12 @@ export const INVOICE_TEMPLATE_PERMISSION = 'MANAGE_INVOICES';
  * deleting need this permission, granted to any role through Role Management.
  */
 export const HOLIDAY_MANAGE_PERMISSION = 'MANAGE_HOLIDAYS';
+
+/**
+ * Leave (Work Tracker > Leave): every staff user applies for, lists and cancels their OWN pending leave (Desktop
+ * Tracker, no permission); viewing everyone's leave, approving, rejecting, cancelling and adding leave need this.
+ */
+export const LEAVE_MANAGE_PERMISSION = 'MANAGE_LEAVE';
 
 export const BUILT_IN_ROLE_NAMES = [
   'SUPER_ADMIN',
