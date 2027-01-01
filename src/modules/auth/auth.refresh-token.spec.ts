@@ -16,7 +16,7 @@ const buildService = (rows: any[]) => {
   const prisma = {
     user: {
       findFirst: jest.fn(async ({ where }: any) =>
-        rows.find((u) => u.id === where.id && u.deleted_at === null && u.is_active === true) ?? null,
+        rows.find((u) => u.id === where.id && u.deleted_at === null) ?? null,
       ),
     },
   };
@@ -31,7 +31,7 @@ const buildService = (rows: any[]) => {
 };
 
 const user = (id: number, extra: any = {}) => ({
-  id, username: `u${id}`, email: `u${id}@x.test`, is_active: true, deleted_at: null, is_superuser: false,
+  id, username: `u${id}`, email: `u${id}@x.test`, is_active: true, status: 'active', deleted_at: null, is_superuser: false,
   role: { id: 4, name: 'TEAM_MEMBER', permissions: ['VIEW_TASKS'], deleted_at: null }, ...extra,
 });
 

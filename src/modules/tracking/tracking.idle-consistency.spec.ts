@@ -115,7 +115,7 @@ describe('Idle time: threshold-based heartbeat ticks, shared Live/History calcul
     sessions = makeTable(SESSION_DEFAULTS);
     activities = makeTable(ACTIVITY_DEFAULTS);
     events = makeTable(EVENT_DEFAULTS, (a, b) => a.user_id === b.user_id && a.client_event_id === b.client_event_id && b.client_event_id !== null);
-    const users = [{ id: 1, name: 'Jisha', username: 'jisha', email: 'j@example.com', position: null, department: null, tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true } }];
+    const users = [{ id: 1, name: 'Jisha', username: 'jisha', email: 'j@example.com', status: 'active', is_active: true, deleted_at: null, role_id: 4, role: { name: 'TEAM_MEMBER' }, position: null, department: null, tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true } }];
     prisma = {
       user: {
         findMany: jest.fn(async ({ where }: Row = {}) => users.filter((x) => matches(x, where || {}))),

@@ -16,6 +16,11 @@ describe('TrackingService — Daily Productive Time Parity Tests', () => {
         name: 'User One',
         username: 'user1',
         email: 'user1@example.com',
+        status: 'active',
+        is_active: true,
+        deleted_at: null,
+        role_id: 4,
+        role: { name: 'TEAM_MEMBER' },
         tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true },
       },
       {
@@ -23,6 +28,11 @@ describe('TrackingService — Daily Productive Time Parity Tests', () => {
         name: 'User Two',
         username: 'user2',
         email: 'user2@example.com',
+        status: 'active',
+        is_active: true,
+        deleted_at: null,
+        role_id: 4,
+        role: { name: 'TEAM_MEMBER' },
         tracking_profile: { is_tracking_enabled: true, screenshots_enabled: true },
       },
     ];
@@ -45,6 +55,7 @@ describe('TrackingService — Daily Productive Time Parity Tests', () => {
                 if (cond.name?.contains && u.name.includes(cond.name.contains)) return true;
                 if (cond.username?.contains && u.username.includes(cond.username.contains)) return true;
                 if (cond.email?.contains && u.email.includes(cond.email.contains)) return true;
+                if (cond.role?.name?.not && u.role && u.role.name !== cond.role.name.not) return true;
                 return false;
               });
             });

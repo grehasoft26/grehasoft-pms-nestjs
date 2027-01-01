@@ -55,7 +55,7 @@ const deleted = (role: ReturnType<typeof r>) => ({ ...role, deleted_at: DELETED 
 
 /** A user as the database returns it with USER_ROLES_INCLUDE: primary `role` + every user_roles row */
 const dbUser = (primary: any, ...secondaries: any[]) => ({
-  id: 20, username: 'multi', email: 'm@x.test', is_superuser: false, is_active: true, deleted_at: null,
+  id: 20, username: 'multi', email: 'm@x.test', is_superuser: false, is_active: true, status: 'active', deleted_at: null,
   created_at: new Date('2026-01-01'), department: null, client: null,
   role_id: primary?.id ?? null,
   role: primary,

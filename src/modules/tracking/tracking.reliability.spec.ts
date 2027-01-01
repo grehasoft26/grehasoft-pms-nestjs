@@ -110,8 +110,8 @@ describe('TrackingService — Phase 1 reliability', () => {
     sessions = makeTable(SESSION_DEFAULTS);
     activities = makeTable(ACTIVITY_DEFAULTS);
     users = [
-      { id: 1, name: 'User One', username: 'user1', email: 'u1@example.com', tracking_profile: { is_tracking_enabled: true } },
-      { id: 2, name: 'User Two', username: 'user2', email: 'u2@example.com', tracking_profile: { is_tracking_enabled: true } },
+      { id: 1, name: 'User One', username: 'user1', email: 'u1@example.com', status: 'active', is_active: true, deleted_at: null, role_id: 4, role: { name: 'TEAM_MEMBER' }, tracking_profile: { is_tracking_enabled: true } },
+      { id: 2, name: 'User Two', username: 'user2', email: 'u2@example.com', status: 'active', is_active: true, deleted_at: null, role_id: 4, role: { name: 'TEAM_MEMBER' }, tracking_profile: { is_tracking_enabled: true } },
     ];
 
     const prisma = {

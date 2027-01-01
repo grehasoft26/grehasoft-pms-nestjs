@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { visibleEmployeeCode } from '../../core/utils/employee-code.util';
 import { usersNotClientWhere } from '../../core/utils/user-roles.util';
+import { accountStatusData } from '../../core/utils/account-status.util';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../../core/prisma.service';
@@ -1268,25 +1269,37 @@ export class TrackingService {
   // -------------------------------------------------------------
   // 3. EMPLOYEE STATUS SUMMARY
   // -------------------------------------------------------------
+  /**
+   * Who the Live Monitor, its History Timeline and the dashboard counts show: active (both account
+   * columns), non-deleted staff with a role, never CLIENT accounts. Display only: tracking records of
+   * everyone else are kept, and appear again when the account is eligible again.
+   */
+  private monitoredStaffWhere() {
+    return { ...accountStatusData(true), deleted_at: null, role_id: { not: null }, ...usersNotClientWhere() };
+  }
+
+  /** Every monitored employee, or one of them (null when that user is not monitored). */
   async getEmployeeStatus(targetUserId?: number) {
-    const where: any = {};
+    const where: any = this.monitoredStaffWhere();
     if (targetUserId) where.id = targetUserId;
     return this.buildEmployeeStatusRows(where, targetUserId);
   }
 
   /**
+   * The signed-in user's own status (the desktop tracker's Today's Work). Using the tracker needs an
+   * active account only: no role, and none of the Live Monitor's other rules.
+   */
+  async getOwnEmployeeStatus(userId: number) {
+    return this.buildEmployeeStatusRows({ id: userId, ...accountStatusData(true), deleted_at: null }, userId);
+  }
+
+  /**
    * Dashboard "Work Tracking" widget (RBAC Phase 6.1): counts only, no employee identifiers.
-   * Same rows and status derivation as getEmployeeStatus, limited to active, non-deleted staff
-   * (no CLIENT accounts, no users without a role). Buckets match the Live Tracking page:
+   * Same employees, rows and status derivation as getEmployeeStatus. Buckets match the Live Tracking page:
    * tracking-disabled employees count only as `disabled`; Offline and Stopped count as `offline`.
    */
   async getEmployeeStatusSummary() {
-    const rows: any[] = await this.buildEmployeeStatusRows({
-      deleted_at: null,
-      is_active: true,
-      role_id: { not: null },
-      ...usersNotClientWhere(),
-    });
+    const rows: any[] = await this.buildEmployeeStatusRows(this.monitoredStaffWhere());
     const summary = { total: rows.length, active: 0, idle: 0, onBreak: 0, offline: 0, disabled: 0 };
     for (const row of rows) {
       if (!row.is_tracking_enabled) summary.disabled += 1;
@@ -1560,7 +1573,7 @@ export class TrackingService {
     const query = parsed.query;
 
     const employee = await this.prisma.user.findUnique({
-      where: { id: query.userId },
+      where: { id: query.userId, ...this.monitoredStaffWhere() },
       select: { id: true, name: true, username: true, email: true, position: true, department: { select: { id: true, name: true } } },
     });
     if (!employee) throw new NotFoundException('Employee not found');
